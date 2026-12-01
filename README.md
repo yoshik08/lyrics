@@ -9,8 +9,9 @@ The lyrics pipeline, the sync clock and the karaoke engine are kept in step
 with the personal site (the files below are copied from it; fix bugs there
 first, then copy here).
 
-Served at **https://yoshik.xyz/lyrics** (routed by the edge proxy; this repo
-has no rewrites of its own).
+Served at **https://yoshik.xyz/lyrics**, routed there by
+[yoshik-proxy](https://github.com/yoshik08/yoshik-proxy). This repo's
+`vercel.json` only caps API functions at 10 s and has no rewrites of its own.
 
 ## How it works
 
@@ -90,10 +91,11 @@ No changes to the app's client secret are needed (PKCE flow).
 
 ## Edge routing (done outside this repo)
 
-In the main site's `vercel.json` (edge proxy):
+In [yoshik-proxy](https://github.com/yoshik08/yoshik-proxy)'s `vercel.json`,
+`/lyrics` permanently redirects to `/lyrics/`, and these rewrites send the
+rest to this project:
 
 ```json
-{ "source": "/lyrics", "destination": "https://<this-project>.vercel.app/" },
 { "source": "/lyrics/", "destination": "https://<this-project>.vercel.app/" },
 { "source": "/lyrics/:path*", "destination": "https://<this-project>.vercel.app/:path*" }
 ```
@@ -110,7 +112,7 @@ Pull the env vars with `vercel link --project lyrics && vercel env pull .env.loc
 `http://localhost:3000/api/auth/callback` via `SPOTIFY_REDIRECT_URI` for local
 testing.
 
-Tests (no network needed): `node --test api/`.
+Tests (no network needed): `node --test api/*.test.mjs`.
 
 ## Notes / assumptions
 
@@ -121,5 +123,6 @@ Tests (no network needed): `node --test api/`.
 - Frontend API calls use **relative** URLs (`api/player`, …) so the app
   works under the `/lyrics/` mount path.
 - Post-login/logout redirects target `/lyrics/` (the production mount).
-- `api/lyrics.js` edge-caches per query+mode (`s-maxage=3600,
-  stale-while-revalidate=86400`) exactly as on the personal site.
+- `api/lyrics.js` edge-caches per query+mode: hits for an hour
+  (`s-maxage=3600, stale-while-revalidate=86400`), misses for 30 s
+  (`s-maxage=30`), exactly as on the personal site.
