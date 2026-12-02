@@ -1,17 +1,56 @@
-# lyrics — standalone synced-lyrics + karaoke app
+<h1 align="center">lyrics</h1>
 
-Standalone version of the synced-lyrics overlay from the personal site
-(`yoshik08/personal`). Same UI, same lyrics pipeline (`/api/lyrics`), same
-per-word karaoke engine (`karaoke.js`) — but with **per-user Spotify OAuth
-(PKCE)** instead of a single server-side account, plus playback controls.
+<p align="center">
+  <img alt="Runs in the browser" src="https://img.shields.io/badge/platform-browser-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
+  <img alt="Spotify sign-in" src="https://img.shields.io/badge/sign--in-Spotify-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
+  <img alt="Word-level karaoke" src="https://img.shields.io/badge/karaoke-word%20level-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
+  <img alt="Vercel" src="https://img.shields.io/badge/hosted%20on-Vercel-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
+</p>
 
-The lyrics pipeline, the sync clock and the karaoke engine are kept in step
-with the personal site (the files below are copied from it; fix bugs there
-first, then copy here).
+<p align="center">
+  <a href="https://yoshik.xyz/lyrics"><b>Open lyrics</b></a>
+  &nbsp;·&nbsp;
+  <a href="#features">Features</a>
+  &nbsp;·&nbsp;
+  <a href="#faq">FAQ</a>
+  &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a>
+  &nbsp;·&nbsp;
+  <a href="#local-dev">Local dev</a>
+</p>
 
-Served at **https://yoshik.xyz/lyrics**, routed there by
-[yoshik-proxy](https://github.com/yoshik08/yoshik-proxy). This repo's
-`vercel.json` only caps API functions at 10 s and has no rewrites of its own.
+**lyrics is synced lyrics and karaoke for whatever you're playing on Spotify.** Connect your Spotify account and the page follows your playback with word-level karaoke, powered by Apple Music syllable timings where available, plus play, pause and skip controls.
+
+It's the standalone version of the synced-lyrics overlay on [yoshik.xyz](https://yoshik.xyz) (the [personal](https://github.com/yoshik08/personal) repo): same UI, same lyrics pipeline and same karaoke engine, but with per-user Spotify sign-in instead of one server-side account.
+
+<table>
+  <tr><td><b>Where</b></td><td><a href="https://yoshik.xyz/lyrics">yoshik.xyz/lyrics</a>, in the browser</td></tr>
+  <tr><td><b>Needs</b></td><td>A Spotify account. Playback controls need Spotify Premium</td></tr>
+  <tr><td><b>Sign-in</b></td><td>Spotify OAuth (PKCE). Tokens stay server-side in an encrypted cookie and never reach the browser</td></tr>
+  <tr><td><b>Lyrics</b></td><td>Apple Music syllable timings, lrcmux and NetEase word timings, and LRCLIB lines</td></tr>
+</table>
+
+## Features
+
+- **Karaoke on by default.** One focus word on a tilted highlight box, earlier words linger in a muted colour, upcoming words fade in small. Tracks without word timing fall back to line view.
+- **Four styles:** Ship, Fisheye, Fisheye Visual and Visual (keys 1–4), with a settings bar for the lyric, highlight and secondary colours, remembered in your browser.
+- **Playback controls** (Premium): play, pause, next and previous.
+- **Per-song sync.** The sync pill's +/- adjusts that song only. It's saved per track and shown on the pill when set; hold to reset.
+- **Headphones mode** (button or `H`): shows lyrics 225 ms later to match Bluetooth audio delay. Off by default.
+
+## FAQ
+
+**Do I need Spotify Premium?**
+To see lyrics, no. Play, pause and skip need Premium: Spotify refuses playback control for free accounts.
+
+**Why are the lyrics a little early or late?**
+Different lyrics sources run slightly ahead or behind. Use the sync pill's +/- to adjust that song; it's remembered for that track only. If you listen over Bluetooth, turn on Headphones mode.
+
+**Can the page control my Spotify?**
+Only when you press a playback button. All Spotify calls stay server-side, and your tokens never reach the browser.
+
+**Why is the 225 ms headphone delay what it is?**
+It's the owner's measured value for their headphones (`HEADPHONES_MS` in `script.js`), not a universal one.
 
 ## How it works
 
@@ -64,7 +103,9 @@ Served at **https://yoshik.xyz/lyrics**, routed there by
   that shows lyrics 225 ms later to match Bluetooth audio delay. 225 ms is the
   owner's measured value (`HEADPHONES_MS` in `script.js`), not a universal one.
 
-## Required env vars (Vercel → this project's Environment Variables)
+## Required env vars
+
+Set these in Vercel → this project's Environment Variables.
 
 | var | purpose |
 |---|---|
@@ -114,8 +155,10 @@ testing.
 
 Tests (no network needed): `node --test api/*.test.mjs`.
 
-## Notes / assumptions
+## Notes and assumptions
 
+- The lyrics pipeline, the sync clock and the karaoke engine are copied from the personal site and kept in step with it. Fix bugs there first, then copy them here.
+- This repo's `vercel.json` only caps API functions at 10 s. It has no rewrites of its own.
 - The display face (Bricolage Grotesque, `assets/fonts/Bricolage-wdth.woff2`,
   78 KB) is bundled with the app and referenced by a **relative** url, so it
   resolves both on `*.vercel.app` and under the `/lyrics/` mount. (The old
