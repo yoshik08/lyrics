@@ -32,7 +32,7 @@ It's the standalone version of the synced-lyrics overlay on [yoshik.xyz](https:/
 
 ## Features
 
-- **Karaoke on by default.** One focus word on a tilted highlight box, earlier words linger in a muted colour, upcoming words fade in small. Tracks without word timing fall back to line view.
+- **Lined view by default.** Synced lines, with karaoke one click away (K): one focus word on a tilted highlight box, earlier words linger in a muted colour, upcoming words fade in small. Your choice is remembered; tracks without word timing stay in line view.
 - **Four styles:** Ship, Fisheye, Fisheye Visual and Visual (keys 1–4), with a settings bar for the lyric, highlight and secondary colours, remembered in your browser.
 - **Playback controls** (Premium): play, pause, next and previous.
 - **Per-song sync.** The sync pill's +/- adjusts that song only. It's saved per track and shown on the pill when set; hold to reset.
@@ -90,7 +90,7 @@ It's the owner's measured value for their headphones (`HEADPHONES_MS` in `script
   Fisheye Visual, Visual (keys 1-4) — and a settings bar for the lyric /
   highlight / secondary colours, remembered in localStorage. `demo.html` runs
   the engine on placeholder lyrics with a play/pause/scrub bar.
-- **Frontend**: karaoke mode ON by default (falls back to line view when a
+- **Frontend**: lined view by default, karaoke when you pick it (stays in line view when a
   track has no word timing). Same 2s poll interval and drift-correcting
   playback clock as the personal site; a change of Spotify's `timestamp`
   (play/pause/skip/scrub) resets the clock's sample window.
