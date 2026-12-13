@@ -730,8 +730,8 @@
       localStorage.setItem("lyrLeadV", "4");
     }
   } catch (e) {}
-  var karaokeMode = true;
-  try { karaokeMode = localStorage.getItem("karaokeMode") !== "false"; } catch(e) {}
+  var karaokeMode = false; /* lined view by default; karaoke only if you picked it */
+  try { karaokeMode = localStorage.getItem("karaokeMode") === "true"; } catch(e) {}
   var karaokePref = karaokeMode; /* the user's choice; forced-off for word-less songs doesn't change it */
   /* bluetooth headphones play audio late (codec + radio buffering; spotify reports the app's
      position, not what reaches your ears). a manual toggle, OFF by default: -225ms is the value
