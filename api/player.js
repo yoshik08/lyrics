@@ -16,7 +16,9 @@ export default async function handler(req, res) {
   let sess = null;
   try {
     sess = await getSession(req, res);
-  } catch {
+  } catch (e) {
+    // token refresh hit a network/Spotify failure: the session is fine, try again shortly
+    if (e && e.transient) return res.status(200).json({ transient: true });
     sess = null;
   }
   if (!sess) return res.status(401).json({ error: "not_logged_in" });
@@ -85,13 +87,16 @@ export default async function handler(req, res) {
     if (now.status === 200) {
       const d = await now.json();
       if (d && d.item) {
+        // pick() may fetch the ISRC first: take the timing after it, so the time spent on that
+        // lookup is counted as server hold (otherwise the client under-projects the position)
+        const track = await pick(d.item, d);
         const tOut = performance.now();
         return res.status(200).json({
           playing: d.is_playing,
           timestamp: Date.now(),
           deviceId: d.device ? d.device.id : null,
           deviceType: d.device ? d.device.type : null,
-          ...(await pick(d.item, d)),
+          ...track,
           premium: !!sess.premium,
           spotifyTs: d.timestamp || null,
           spotifyRtt: Math.round(spRecv - spSend),

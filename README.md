@@ -65,6 +65,8 @@ It's the owner's measured value for their headphones (`HEADPHONES_MS` in `script
   `{ access_token, refresh_token, expires_at, premium }`.
 - **Session**: `api/_session.js` decrypts the cookie per request and refreshes
   the access token server-side when expired (refresh token rotation handled).
+  Only a 4xx from Spotify's token endpoint counts as logged out; a network
+  error or Spotify outage is reported as transient so the page retries.
   `api/auth/status.js` → `{ loggedIn, premium }`;
   `api/auth/logout.js` clears the cookie.
 - **Player**: `api/player.js` returns the user's currently playing track in
@@ -74,10 +76,14 @@ It's the owner's measured value for their headphones (`HEADPHONES_MS` in `script
   Spotify's state-change `spotifyTs`) — 401 when logged out. Falls back to
   recently-played when nothing is playing. A Spotify/network hiccup returns
   `{ transient: true }` so the page keeps the current track instead of
-  flashing "nothing playing". The ISRC is fetched once per track (and cached)
+  flashing "nothing playing". The recently-played fallback needs the
+  `user-read-recently-played` scope, so it works for sessions that signed in
+  after that scope was added. The ISRC is fetched once per track (and cached)
   because Apple lyrics are looked up by ISRC.
-- **Playback**: `api/playback.js?action=play|pause|next|previous` — Premium
-  only (403 `{error:'premium_required'}` otherwise). All Spotify calls stay
+- **Playback**: `POST api/playback.js?action=play|pause|next|previous` — Premium
+  only (403 `{error:'premium_required'}` otherwise; any other method is 405).
+  A command Spotify refuses (e.g. pausing something already paused) is a 409
+  `{error:'restricted'}` and never logs you out. All Spotify calls stay
   server-side; tokens never reach the browser.
 - **Lyrics**: `api/lyrics.js`, `api/_apple-ttml.js` and
   `api/_karaoke-calib.js` are copied verbatim from the personal site (Apple

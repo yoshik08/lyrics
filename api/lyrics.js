@@ -644,7 +644,7 @@ function parseYRC(yrc) {
 function parseLRC(lrc) {
   const lines = [];
   let offset = 0;
-  const offsetMatch = lrc.match(/\[offset:(-?\d+)\]/i);
+  const offsetMatch = lrc.match(/\[offset:\s*([+-]?\d+)\s*\]/i);
   if (offsetMatch) offset = parseInt(offsetMatch[1]) || 0;
 
   lrc.split("\n").forEach((raw) => {

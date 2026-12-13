@@ -58,9 +58,14 @@ export function parseCookies(req) {
   header.split(";").forEach((pair) => {
     const i = pair.indexOf("=");
     if (i > 0) {
-      out[pair.slice(0, i).trim()] = decodeURIComponent(
-        pair.slice(i + 1).trim()
-      );
+      const name = pair.slice(0, i).trim();
+      const raw = pair.slice(i + 1).trim();
+      // one malformed cookie (e.g. a stray "%") must not break every request
+      try {
+        out[name] = decodeURIComponent(raw);
+      } catch {
+        out[name] = raw;
+      }
     }
   });
   return out;
@@ -105,18 +110,31 @@ async function refreshAccessToken(refreshToken) {
   const clientId = process.env.SPOTIFY_CLIENT_ID;
   if (!clientId) throw new Error("SPOTIFY_CLIENT_ID env var is required");
   // PKCE public client: refresh needs client_id only, no client secret.
-  const r = await fetch("https://accounts.spotify.com/api/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refreshToken,
-      client_id: clientId,
-    }),
-  });
+  let r;
+  try {
+    r = await fetch("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      }),
+    });
+  } catch (err) {
+    const e = new Error("token refresh unreachable");
+    e.transient = true;
+    e.cause = err;
+    throw e;
+  }
   const d = await r.json().catch(() => null);
-  if (!d || !d.access_token) return null;
-  return d;
+  if (d && d.access_token) return d;
+  // 4xx (invalid_grant, revoked app access, ...): the refresh token is dead -> logged out
+  if (r.status >= 400 && r.status < 500 && r.status !== 429) return null;
+  // 5xx / 429 / garbage body: Spotify hiccup, not a logout
+  const e = new Error("token refresh failed: " + r.status);
+  e.transient = true;
+  throw e;
 }
 
 async function fetchPremium(accessToken) {
@@ -133,6 +151,8 @@ async function fetchPremium(accessToken) {
 }
 
 // Returns the session object with a guaranteed-fresh access token, or null.
+// Throws an error with `transient: true` when the token could not be refreshed
+// because of a network/Spotify failure (the session itself is still good).
 // Refreshes the token server-side when expired and re-sets the cookie.
 // Also re-checks premium status at most once per day.
 export async function getSession(req, res) {
@@ -143,7 +163,9 @@ export async function getSession(req, res) {
   if (!sess || !sess.refresh_token) return null;
 
   if (Date.now() > (sess.expires_at || 0) - 60000) {
-    const d = await refreshAccessToken(sess.refresh_token).catch(() => null);
+    // a network failure or Spotify outage throws (transient: true) so callers can say
+    // "try again" instead of bouncing the user to the login screen
+    const d = await refreshAccessToken(sess.refresh_token);
     if (!d) return null; // refresh token revoked/expired -> logged out
     sess.access_token = d.access_token;
     if (d.refresh_token) sess.refresh_token = d.refresh_token; // rotation

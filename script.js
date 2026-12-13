@@ -166,7 +166,14 @@
       if (kTopTitle) kTopTitle.textContent = "nothing playing";
       if (kTopArtist) kTopArtist.textContent = "";
       lyricsBg.style.backgroundImage = "";
+      /* drop the previous song's lyrics too, or they sit under "nothing playing" */
+      lyricsLines.innerHTML = "";
+      karaokeWordList = [];
+      if (vk) vk.setWords([]);
+      lyrActiveIdx = -1; kActiveIdx = -1; lyrRenderedKey = null;
       lyricsHint.textContent = "play something on spotify — lyrics will show up here";
+      lyricsHint.style.cursor = "";
+      lyricsHint.onclick = null;
       updatePlaybackUI();
       return;
     }
@@ -1191,6 +1198,7 @@
               entry.wordSource = dw.source;
               if (dw.provider) entry.wordProvider = dw.provider;
               entry.calibProvider = dw.calib ? dw.calib.provider : null;
+              if (dw.calib) entry.calib = dw.calib;
               entry.wordFailed = false;
               if (spState.key === key && lyricsOverlay.classList.contains("open")) { lyrRenderedKey = null; }
             }
@@ -1210,6 +1218,10 @@
         renderLyrEntry(key, durationMs);
     }).catch(function (err) {
       delete lyrInflight[key];
+      err = err || {};
+      /* the user moved on while this request was out: leave the new track's screen alone.
+         no cooldown is kept, so coming back to this track simply fetches again */
+      if (spState.key !== key) return;
       /* cooldown: lyrTick auto-fetches whenever a track has no entry, so without this a failed
          request was re-issued on the very next frame (hammering the api, and "tap to retry" could
          never stay on screen). the retry counter is per track, so the automatic retry really
@@ -1357,7 +1369,12 @@
       var idx = findLyricIndex(lines, pos, lyrActiveIdx);
       if (idx !== lyrActiveIdx) {
         var kids = lyricsLines.children;
-        if (lyrActiveIdx >= 0 && kids[lyrActiveIdx]) kids[lyrActiveIdx].className = "lyr-line past";
+        /* a seek can jump over several lines: lines before the playhead are past, lines after it
+           are upcoming (a backward scrub used to leave the later lines greyed out as "past") */
+        var cLo = Math.max(0, Math.min(idx, lyrActiveIdx)), cHi = Math.min(kids.length - 1, Math.max(idx, lyrActiveIdx));
+        for (var ci = cLo; ci <= cHi; ci++) {
+          if (ci !== idx) kids[ci].className = ci < idx ? "lyr-line past" : "lyr-line";
+        }
         if (idx >= 0 && kids[idx]) {
           kids[idx].className = "lyr-line active";
           if (Date.now() - lyrUserScrollAt > 3000) {
@@ -1393,6 +1410,7 @@
   }
 
   /* ---------- 11c. continuous sync loop ---------- */
+  var spEndPollAt = -Infinity;
   function startSyncLoop() {
     bumpLoop("sync");
     var gen = loopGen("sync");
@@ -1402,8 +1420,12 @@
       
       if (spState.playing && spState.durationMs) {
         var p = playbackClock.getProgressMs();
-        if (p >= spState.durationMs && !spInflight) {
-          pollSpotify(true); /* track ended */
+        var tNow = performance.now();
+        /* track ended. at most once a second: while spotify still reports the old track at its
+           end, this used to fire a request on nearly every frame */
+        if (p >= spState.durationMs && !spInflight && tNow - spEndPollAt > 1000) {
+          spEndPollAt = tNow;
+          pollSpotify(true);
         }
       }
 
@@ -1487,18 +1509,28 @@
         });
       })
       .then(function (res) {
-        if (res.status === 403) {
-          lyricsHint.textContent = "playback controls need spotify premium";
-          return;
-        }
-        if (res.status === 404) {
-          lyricsHint.textContent = "no active spotify device — start playback in the spotify app first";
-          return;
-        }
         if (res.status === 401) { showLanding(); return; }
+        if (res.status === 403) { flashHint("playback controls need spotify premium"); return; }
+        if (res.status === 404) { flashHint("no active spotify device — start playback in the spotify app first"); return; }
+        if (res.status === 429) { flashHint("spotify is busy — try again in a moment"); return; }
+        if (res.status >= 500) flashHint("couldn't reach spotify — try again");
+        /* 200, or 409 (spotify refused, e.g. pause while already paused): our state may be stale,
+           so re-read it either way */
         setTimeout(function () { pollSpotify(true); }, 450);
       })
-      .catch(function () {});
+      .catch(function () { flashHint("couldn't reach spotify — try again"); });
+  }
+  /* a playback message shows for a few seconds, then the hint goes back to what it said before
+     (it used to stay on screen until the next song) */
+  var flashTimer = null, flashPrev = null;
+  function flashHint(msg) {
+    if (flashTimer) clearTimeout(flashTimer);
+    else flashPrev = lyricsHint.textContent;
+    lyricsHint.textContent = msg;
+    flashTimer = setTimeout(function () {
+      if (lyricsHint.textContent === msg) lyricsHint.textContent = flashPrev || "";
+      flashTimer = null; flashPrev = null;
+    }, 4000);
   }
 
   [["pbPrev", "previous"], ["pbPlay", null], ["pbNext", "next"],
@@ -1547,6 +1579,7 @@
       if (err && landingErr) {
         var msgs = {
           auth: "spotify login was cancelled — try again",
+          access_denied: "spotify login was cancelled — try again", /* what spotify actually sends */
           bad_state: "login session expired — try again",
           token_exchange: "couldn't finish spotify login — try again"
         };
@@ -1555,12 +1588,25 @@
     } catch (e) {}
   })();
 
-  fetch("api/auth/status", { cache: "no-store" })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (s) {
-      if (s && s.loggedIn) showLyrics(!!s.premium);
-      else showLanding();
-    })
-    .catch(function () { showLanding(); });
+  /* a network blip or spotify hiccup (503 transient) is not "logged out": retry a couple of
+     times before falling back to the connect screen */
+  function checkStatus(attempt) {
+    function retryOr(fallback) {
+      if (attempt < 2) setTimeout(function () { checkStatus(attempt + 1); }, 1500 * (attempt + 1));
+      else fallback();
+    }
+    fetch("api/auth/status", { cache: "no-store" })
+      .then(function (r) {
+        if (r.status === 503) return { transient: true };
+        return r.ok ? r.json() : null;
+      })
+      .then(function (s) {
+        if (s && s.loggedIn) showLyrics(!!s.premium);
+        else if (s && s.transient) retryOr(showLanding);
+        else showLanding();
+      })
+      .catch(function () { retryOr(showLanding); });
+  }
+  checkStatus(0);
 
 })();

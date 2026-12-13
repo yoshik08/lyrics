@@ -8,6 +8,8 @@ const SCOPES = [
   "user-read-currently-playing",
   "user-read-playback-state",
   "user-modify-playback-state",
+  // player.js falls back to the last played track when nothing is playing
+  "user-read-recently-played",
 ].join(" ");
 
 export default async function handler(req, res) {

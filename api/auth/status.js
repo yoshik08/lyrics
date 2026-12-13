@@ -8,7 +8,9 @@ export default async function handler(req, res) {
     const sess = await getSession(req, res);
     if (!sess) return res.status(200).json({ loggedIn: false });
     return res.status(200).json({ loggedIn: true, premium: !!sess.premium });
-  } catch {
+  } catch (e) {
+    // Spotify/network hiccup while refreshing: the session may be fine, let the page retry
+    if (e && e.transient) return res.status(503).json({ transient: true });
     return res.status(200).json({ loggedIn: false });
   }
 }
