@@ -76,7 +76,7 @@
     if (!s) return note("This song could not be opened. Search for it above.");
     song = s; known.set(id, s);
     let d;
-    try { d = await json(`api/lyrics?mode=line&apple=${s.id}&artist=${encodeURIComponent(s.artist)}&title=${encodeURIComponent(s.title)}&duration=${s.duration || 0}`); }
+    try { d = await json(`api/lyrics?v=3&mode=line&apple=${s.id}&artist=${encodeURIComponent(s.artist)}&title=${encodeURIComponent(s.title)}&duration=${s.duration || 0}`); }
     catch { if (me === ask) note("The lyrics did not load. Refresh to try again."); return; }
     if (me !== ask) return;
     show(d);

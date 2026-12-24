@@ -380,12 +380,12 @@ export default async function handler(req, res) {
       let usedSf = null;
       
       if (appleId) {
-        for (const sf of ["us", "in"]) {
-          const r = await fetch(`https://amp-api.music.apple.com/v1/catalog/${sf}/songs/${appleId}`, { headers: reqHeaders, signal });
-          if (!r.ok) continue;
-          const song = ((await r.json()).data || [])[0];
-          if (song) { bestCandidates = [song]; usedSf = sf; break; }
-        }
+        // lyrics are only served from the account's own storefront (India), so ask there; a track that is not
+        // sold there under this id falls through to the search by name below
+        const lr = await fetch(`https://amp-api.music.apple.com/v1/catalog/in/songs/${appleId}/syllable-lyrics?extend=ttmlLocalizations`, { headers: reqHeaders, signal });
+        const at = lr.ok ? ((await lr.json()).data || [])[0]?.attributes : null;
+        const lines = at && (at.ttmlLocalizations || at.ttml) ? parseAppleTTML(at.ttmlLocalizations || at.ttml, reqMode) : null;
+        if (lines && lines.length) return { source: "apple", wordSync: reqMode === "word", lines, calib: reqMode === "word" ? { offsetMs: 0, mad: null, pairs: 0, ref: null, confidence: "reference", provider: "apple" } : undefined };
       }
 
       for (const sf of ["in", "us"]) {
