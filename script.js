@@ -14,21 +14,6 @@
       landingErr = document.getElementById("landingErr"),
       lyricsOverlay = document.getElementById("lyricsOverlay");
 
-  /* ---------- small dot cursor ---------- */
-  var cursorDot = document.getElementById("cursorDot");
-  if (cursorDot) {
-    var dotShown = false;
-    document.addEventListener("mousemove", function (e) {
-      if (!dotShown) {
-        dotShown = true;
-        cursorDot.style.display = "block";
-        document.body.classList.add("has-dot-cursor");
-      }
-      cursorDot.style.transform =
-        "translate(" + e.clientX + "px," + e.clientY + "px) translate(-50%,-50%)";
-    }, { passive: true });
-  }
-
   /* ---------- rAF loop watchdog (copied) ---------- */
   var loopState = {};
   function loopTick(key) {
@@ -152,26 +137,27 @@
     var title = d && d.title ? d.title : null;
     var live = !!(d && d.playing);
     isPremium = !!(d && d.premium);
+    lyUI.checks(title ? { playing: live } : { playing: false, song: false, word: false });
     updatePlaybackVisibility();
     if (!title) {
       spState = { key: null, title: null, artist: "", artists: [], trackUrl: null, image: null, playing: false, progressMs: null, durationMs: null, deviceId: null, deviceType: null };
       playbackClock.hardSet(0, performance.now(), false);
       // clear the header explicitly (setLyricsHeader early-returns on matching keys)
       lastHeaderKey = "__none__";
-      lyricsTitle.textContent = "nothing playing";
+      lyricsTitle.textContent = "Nothing playing";
       lyricsTitle.removeAttribute("href");
       lyricsArtist.textContent = "";
       lyricsArt.removeAttribute("src");
       if (kTopCover) kTopCover.removeAttribute("src");
-      if (kTopTitle) kTopTitle.textContent = "nothing playing";
+      if (kTopTitle) kTopTitle.textContent = "Nothing playing";
       if (kTopArtist) kTopArtist.textContent = "";
       lyricsBg.style.backgroundImage = "";
-      /* drop the previous song's lyrics too, or they sit under "nothing playing" */
+      /* drop the previous song's lyrics too, or they sit under "Nothing playing" */
       lyricsLines.innerHTML = "";
       karaokeWordList = [];
       if (vk) vk.setWords([]);
       lyrActiveIdx = -1; kActiveIdx = -1; lyrRenderedKey = null;
-      lyricsHint.textContent = "play something on spotify — lyrics will show up here";
+      lyricsHint.textContent = "Play something on Spotify and the words show up here";
       lyricsHint.style.cursor = "";
       lyricsHint.onclick = null;
       updatePlaybackUI();
@@ -738,7 +724,7 @@
     }
   } catch (e) {}
   var karaokeMode = false; /* lined view by default; karaoke only if you picked it */
-  try { karaokeMode = localStorage.getItem("karaokeMode") === "true"; } catch(e) {}
+  karaokeMode = lyUI.wantsWords;
   var karaokePref = karaokeMode; /* the user's choice; forced-off for word-less songs doesn't change it */
   /* bluetooth headphones play audio late (codec + radio buffering; spotify reports the app's
      position, not what reaches your ears). a manual toggle, OFF by default: -225ms is the value
@@ -763,14 +749,9 @@
   function resetKIdle() {
     if (kIdleTimer) clearTimeout(kIdleTimer);
     lyricsOverlay.classList.remove("idle");
-    if (karaokeMode && lyricsOverlay.classList.contains("open")) {
-      kIdleTimer = setTimeout(function() {
-        if (karaokeMode && lyricsOverlay.classList.contains("open")) {
-          lyricsOverlay.classList.add("idle");
-        }
-      }, 3000);
-    }
+    kIdleTimer = setTimeout(function () { if (!document.querySelector(".panel:not([hidden])")) lyricsOverlay.classList.add("idle"); }, 3200);
   }
+  window.addEventListener("keydown", resetKIdle);
   window.addEventListener("mousemove", resetKIdle);
   window.addEventListener("click", resetKIdle);
   window.addEventListener("touchstart", resetKIdle);
@@ -815,31 +796,18 @@
     };
     img.src = imgSrc;
   }
+  /* the two strongest hues of the cover: one for the highlight, one for the rest, both light enough to read */
   function paintDominantColors(img) {
-    {
-      var cvs = document.createElement("canvas");
-      var ctx = cvs.getContext("2d", { willReadFrequently: true });
-      cvs.width = 16; cvs.height = 16;
-      ctx.drawImage(img, 0, 0, 16, 16);
-      var data = ctx.getImageData(0, 0, 16, 16).data;
-      var r=0, g=0, b=0, count=0;
-      for(var i=0; i<data.length; i+=4) {
-        if(data[i+3] < 100) continue;
-        r += data[i]; g += data[i+1]; b += data[i+2]; count++;
-      }
-      if(count > 0) {
-        r = Math.floor(r/count); g = Math.floor(g/count); b = Math.floor(b/count);
-        var hsl = rgbToHsl(r,g,b);
-        var bgHue = hsl[0];
-        var bgSat = Math.max(30, Math.min(hsl[1] * 1.2, 90));
-        var bgLum = Math.max(15, Math.min(hsl[2] * 0.8, 25));
-        var bgLighter = Math.min(bgLum + 12, 40);
-        lyricsBg.style.setProperty("--lyr-bg-gradient", "linear-gradient(135deg, hsla(" + bgHue + ", " + bgSat + "%, " + bgLum + "%, 0.8), hsla(" + ((bgHue+30)%360) + ", " + bgSat + "%, " + Math.max(5, bgLum-5) + "%, 0.9), #000)");
-        lyricsOverlay.style.setProperty("--k-inactive", "hsl(" + bgHue + "," + Math.max(10, bgSat - 20) + "%," + Math.min(bgLum + 15, 60) + "%)");
-        var accHue = (bgHue + 180) % 360;
-        lyricsOverlay.style.setProperty("--k-accent", "hsl(" + accHue + ", 100%, 65%)");
-      }
-    }
+    var n = 28, cvs = document.createElement("canvas"), ctx = cvs.getContext("2d", { willReadFrequently: true });
+    cvs.width = cvs.height = n; ctx.drawImage(img, 0, 0, n, n);
+    var d = ctx.getImageData(0, 0, n, n).data, bins = [], i;
+    for (i = 0; i < 24; i++) bins.push([0, 0, 0]);
+    for (i = 0; i < d.length; i += 4) { var h = rgbToHsl(d[i], d[i + 1], d[i + 2]), w = Math.pow(h[1] / 100, 1.5) * (1 - Math.abs(h[2] - 52) / 60); if (w > 0.02) { var b = bins[Math.floor(h[0] / 15) % 24]; b[0] += w; b[1] += w * h[1]; b[2] += w * h[0]; } }
+    var best = function (far) { var k = -1; bins.forEach(function (b, q) { if (far != null) { var a = Math.abs(q * 15 - far); if (Math.min(a, 360 - a) < 40) return; } if (b[0] > 1 && (k < 0 || b[0] > bins[k][0])) k = q; }); return k < 0 ? null : [bins[k][2] / bins[k][0], bins[k][1] / bins[k][0]]; };
+    var one = best(null), two = one && (best(one[0]) || [(one[0] + 28) % 360, one[1] * 0.7]);
+    var hex = function (h, s, l) { s /= 100; l /= 100; var f = function (k) { k = (k + h / 30) % 12; var v = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return ("0" + Math.round(v * 255).toString(16)).slice(-2); }; return "#" + f(0) + f(8) + f(4); };
+    if (!one) lyUI.cover({ ink: { lyric: "#ffffff", highlight: "#ffffff", secondary: "#a8a8a8" }, a: [0, 0, 24], b: [0, 0, 16] });
+    else lyUI.cover({ ink: { lyric: "#ffffff", highlight: hex(one[0], Math.max(62, Math.min(96, one[1] * 1.15)), 63), secondary: hex(two[0], Math.max(38, Math.min(80, two[1])), 70) }, a: [Math.round(one[0]), Math.round(Math.max(45, one[1])), 33], b: [Math.round(two[0]), Math.round(Math.max(40, two[1])), 32] });
   }
 
   /* ---------- karaoke engine (karaoke.js) ---------- */
@@ -849,41 +817,22 @@
     for (var i = 0; i < parts.length; i++) frag.appendChild(toAppleEmoji(parts[i]));
     return frag;
   }
-  var vk = null;
-  (function initVK() {
-    if (!window.ykVK || !karaokeStage) return;
-    vk = ykVK.create(karaokeStage, {
-      reduced: function () { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; },
-      iconKey: function (t) { return emojiFor(t); },
-      iconNode: emojiNode
-    });
-    var DEF = { lyric: "#ffffff", highlight: "#ff3d8b", secondary: "#d6906c" };
-    var saved = {};
-    try { saved = JSON.parse(localStorage.getItem("vkSettings") || "{}"); } catch (e) {}
-    var st = { style: saved.style || "visual", colors: Object.assign({}, DEF, saved.colors) };
-    var bar = document.getElementById("vkSettings");
-    function paint() {
-      vk.setStyle(st.style); vk.setColors(st.colors);
-      if (bar) {
-        [].forEach.call(bar.querySelectorAll("[data-s]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-s") === st.style ? "true" : "false"); });
-        [].forEach.call(bar.querySelectorAll("[data-c]"), function (i) { i.value = st.colors[i.getAttribute("data-c")]; });
-      }
-      try { localStorage.setItem("vkSettings", JSON.stringify(st)); } catch (e) {}
+  var vk = lyStyles.create(karaokeStage, {
+    reduced: function () { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; },
+    iconKey: function (t) { return emojiFor(t); },
+    iconNode: emojiNode
+  });
+  lyUI.stage(vk);
+  window.LY = {
+    /* word styles or plain lines: the user's choice, kept by ui.js */
+    words: function (on) { karaokePref = on; toggleKaraokeMode(on); },
+    seek: function (part) {
+      if (!spState.durationMs || !isPremium) { if (!isPremium) flashHint("jumping around needs Spotify Premium"); return; }
+      var ms = Math.round(Math.max(0, Math.min(1, part)) * spState.durationMs);
+      playbackClock.hardSet(ms, performance.now(), spState.playing); kSnapNext = true;
+      playbackAction("seek", ms);
     }
-    window.__vkSetStyle = function (name) { st.style = name; paint(); };
-    if (bar) {
-      bar.addEventListener("click", function (e) {
-        var b = e.target.closest("[data-s]");
-        if (b) { st.style = b.getAttribute("data-s"); paint(); }
-        if (e.target.closest("#vkReset")) { st = { style: "visual", colors: Object.assign({}, DEF) }; paint(); }
-      });
-      bar.addEventListener("input", function (e) {
-        var c = e.target.getAttribute && e.target.getAttribute("data-c");
-        if (c) { st.colors[c] = e.target.value; paint(); }
-      });
-    }
-    paint();
-  })();
+  };
 
   /* ---------- headphones toggle ---------- */
   var hpToggle = document.getElementById("hpToggle");
@@ -919,14 +868,13 @@
     karaokeMode = nextMode;
     if (!isBool) { /* only a real toggle (click / K key) is a preference */
       karaokePref = karaokeMode;
-      try { localStorage.setItem("karaokeMode", karaokeMode); } catch(e) {}
     }
     kSnapNext = true;
     karaokeToggle.classList.toggle("active", karaokeMode);
     lyricsOverlay.classList.toggle("karaoke-mode", karaokeMode);
     resetKIdle();
     lyricsClassicView.style.display = karaokeMode ? "none" : "";
-    lyricsKaraokeView.style.display = karaokeMode ? "flex" : "none";
+    lyricsKaraokeView.style.display = karaokeMode ? "" : "none";
     if (!karaokeMode) {
       setLyricsPadding();
     } else {
@@ -934,8 +882,8 @@
       if (vk) { vk.resize(); kSnapNext = true; }
     }
     if (typeof updateSyncLabel !== "undefined") updateSyncLabel();
+    lyUI.mode(karaokeMode);
   }
-  karaokeToggle.addEventListener("click", toggleKaraokeMode);
 
   var syncBtn = document.getElementById("syncBtn");
   var syncLabel = document.getElementById("syncLabel");
@@ -977,7 +925,7 @@
     var v = userOffset();
     syncBtn.classList.toggle("custom", custom);
     syncBtn.title = custom ? "Offset for this song (hold to reset)" : "Resync (S)";
-    return custom ? (v >= 0 ? "+" : "") + v + "ms" : (karaokeMode ? "K Sync" : "Sync");
+    return custom ? (v >= 0 ? "+" : "") + v + "ms" : "Resync";
   }
   /* what the pill shows: your tweak on top of the automatic lead (+50 means "50ms earlier") */
   function userOffset() { return karaokeMode ? kLeadMs - autoKLead() : lyrLeadMs; }
@@ -986,7 +934,7 @@
     if (!syncLabel) return;
     if (!flash) { if (nudgeTimer) clearTimeout(nudgeTimer); syncLabel.textContent = restingSyncLabel(); return; }
     var v = userOffset();
-    syncLabel.textContent = (karaokeMode ? "K " : "") + (v >= 0 ? "+" : "") + v + "ms";
+    syncLabel.textContent = (v >= 0 ? "+" : "") + v + "ms";
     syncBtn.classList.toggle("custom", karaokeMode ? kTrackHasCustomLead : lTrackHasCustomLead);
     if (nudgeTimer) clearTimeout(nudgeTimer);
     nudgeTimer = setTimeout(function () { syncLabel.textContent = restingSyncLabel(); }, 2500);
@@ -1103,7 +1051,7 @@
   }
 
   function renderPlain(plain) {
-    lyricsHint.textContent = "unsynced lyrics";
+    lyricsHint.textContent = "";
     lyricsLines.innerHTML = "";
     karaokeWordList = [];
     updateKaraokeToggle(false);
@@ -1124,12 +1072,13 @@
     lyricsLines.innerHTML = "";
     karaokeWordList = [];
     updateKaraokeToggle(false);
-    lyricsHint.textContent = "no lyrics found for this one";
+    lyricsHint.textContent = "No lyrics for this one";
   }
 
   function renderLyrEntry(key, durationMs) {
     var entry = lyrStore.get(key);
     if (!entry) return;
+    lyUI.checks({ song: !!(entry.lines || entry.plain), word: !!entry.wordLines });
     lyrActiveIdx = -1; kActiveIdx = -1;
     if (!kTrackHasCustomLead) kLeadMs = autoKLead(key);
     if (entry.lines) renderSynced(entry.lines, entry.wordLines, durationMs);
@@ -1145,7 +1094,7 @@
     lyrActiveIdx = -1; kActiveIdx = -1; lyrRenderedKey = null;
     lyricsLines.innerHTML = "";
     if (vk) vk.clear();
-    lyricsHint.textContent = "finding lyrics…";
+    lyricsHint.textContent = "Finding the words";
     lyricsHint.style.cursor = "";
     lyricsHint.onclick = null;
     var base = "api/lyrics?artist=" + encodeURIComponent((artist || "").split(",")[0]) +
@@ -1230,7 +1179,7 @@
       if (!err.rate && tries < 1 && lyricsOverlay.classList.contains("open")) {
         lyrTries[key] = tries + 1;
         lyrFailUntil[key] = Date.now() + 3500;
-        lyricsHint.textContent = "retrying…";
+        lyricsHint.textContent = "Trying again";
         setTimeout(function () {
           if (lyricsOverlay.classList.contains("open") && spState.key === key && !lyrStore.has(key))
             fetchLyrics(title, artist, durationMs, true);
@@ -1239,7 +1188,7 @@
       }
       lyrFailUntil[key] = Infinity; /* stay failed until the user taps */
       lyricsLines.innerHTML = "";
-      lyricsHint.textContent = err.rate ? "too many requests — tap to retry" : "couldn't load lyrics — tap to retry";
+      lyricsHint.textContent = err.rate ? "Too many requests. Tap to try again" : "The lyrics did not load. Tap to try again";
       lyricsHint.style.cursor = "pointer";
       lyricsHint.onclick = function () {
         lyricsHint.style.cursor = "";
@@ -1336,7 +1285,7 @@
       karaokeToggle.classList.toggle("active", karaokeMode);
       lyricsOverlay.classList.toggle("karaoke-mode", karaokeMode);
       lyricsClassicView.style.display = karaokeMode ? "none" : "";
-      lyricsKaraokeView.style.display = karaokeMode ? "flex" : "none";
+      lyricsKaraokeView.style.display = karaokeMode ? "" : "none";
       return;
     }
 
@@ -1445,10 +1394,8 @@
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || e.target.isContentEditable) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if ((e.key === "k" || e.key === "K") && lyricsOverlay.classList.contains("open")) toggleKaraokeMode();
     if ((e.key === "s" || e.key === "S") && lyricsOverlay.classList.contains("open")) doSync();
     if ((e.key === "h" || e.key === "H") && lyricsOverlay.classList.contains("open")) toggleHeadphones();
-    if (karaokeMode && lyricsOverlay.classList.contains("open") && window.ykVK && window.__vkSetStyle && e.key >= "1" && e.key <= "4") window.__vkSetStyle(ykVK.STYLES[+e.key - 1]);
     if ((e.key === "d" || e.key === "D") && lyricsOverlay.classList.contains("open")) {
        var dbg = document.getElementById("kDebugLabel");
        if (dbg) dbg.style.display = dbg.style.display === "none" ? "block" : "none";
@@ -1479,7 +1426,7 @@
   // hidden entirely for non-premium accounts (controls don't work for free tier)
   function updatePlaybackVisibility() {
     var show = isPremium && loggedIn;
-    if (playbackControls) playbackControls.hidden = !show;
+    if (playbackControls && loggedIn) playbackControls.hidden = !show;
     if (playbackControlsK) playbackControlsK.hidden = !show;
   }
 
@@ -1501,8 +1448,8 @@
     }
   }
 
-  function playbackAction(action) {
-    fetch("api/playback?action=" + encodeURIComponent(action), { method: "POST", cache: "no-store" })
+  function playbackAction(action, ms) {
+    fetch("api/playback?action=" + encodeURIComponent(action) + (ms == null ? "" : "&ms=" + ms), { method: "POST", cache: "no-store" })
       .then(function (r) {
         return r.json().catch(function () { return null; }).then(function (d) {
           return { status: r.status, d: d };
@@ -1510,15 +1457,15 @@
       })
       .then(function (res) {
         if (res.status === 401) { showLanding(); return; }
-        if (res.status === 403) { flashHint("playback controls need spotify premium"); return; }
-        if (res.status === 404) { flashHint("no active spotify device — start playback in the spotify app first"); return; }
-        if (res.status === 429) { flashHint("spotify is busy — try again in a moment"); return; }
-        if (res.status >= 500) flashHint("couldn't reach spotify — try again");
+        if (res.status === 403) { flashHint("Playback controls need Spotify Premium"); return; }
+        if (res.status === 404) { flashHint("Start playing in the Spotify app first"); return; }
+        if (res.status === 429) { flashHint("Spotify is busy. Try again in a moment"); return; }
+        if (res.status >= 500) flashHint("Spotify did not answer. Try again");
         /* 200, or 409 (spotify refused, e.g. pause while already paused): our state may be stale,
            so re-read it either way */
         setTimeout(function () { pollSpotify(true); }, 450);
       })
-      .catch(function () { flashHint("couldn't reach spotify — try again"); });
+      .catch(function () { flashHint("Spotify did not answer. Try again"); });
   }
   /* a playback message shows for a few seconds, then the hint goes back to what it said before
      (it used to stay on screen until the next song) */
@@ -1538,6 +1485,7 @@
     var el = document.getElementById(pair[0]);
     if (!el) return;
     el.addEventListener("click", function () {
+      if (!loggedIn) return; // the demo has its own
       // play button toggles based on current state
       var action = pair[1] || (spState.playing ? "pause" : "play");
       playbackAction(action);
@@ -1549,8 +1497,7 @@
     loggedIn = false;
     if (spPollTimer) { clearTimeout(spPollTimer); spPollTimer = null; }
     lyricsOverlay.classList.remove("open");
-    lyricsOverlay.setAttribute("aria-hidden", "true");
-    landingView.style.display = "";
+    lyUI.demo(true);
     if (errMsg && landingErr) landingErr.textContent = errMsg;
     updatePlaybackVisibility();
   }
@@ -1558,13 +1505,13 @@
   function showLyrics(premium) {
     loggedIn = true;
     if (typeof premium === "boolean") isPremium = premium;
-    landingView.style.display = "none";
+    lyUI.demo(false);
+    vk.setWords([]); lyricsLines.innerHTML = ""; lastHeaderKey = null; lyrRenderedKey = null;
     lyricsOverlay.classList.add("open");
-    lyricsOverlay.setAttribute("aria-hidden", "false");
     karaokeToggle.classList.toggle("active", karaokeMode);
     lyricsOverlay.classList.toggle("karaoke-mode", karaokeMode);
     lyricsClassicView.style.display = karaokeMode ? "none" : "";
-    lyricsKaraokeView.style.display = karaokeMode ? "flex" : "none";
+    lyricsKaraokeView.style.display = karaokeMode ? "" : "none";
     updatePlaybackVisibility();
     paintHeadphones();
     resetKIdle();
@@ -1578,12 +1525,12 @@
       var err = q.get("error");
       if (err && landingErr) {
         var msgs = {
-          auth: "spotify login was cancelled — try again",
-          access_denied: "spotify login was cancelled — try again", /* what spotify actually sends */
-          bad_state: "login session expired — try again",
-          token_exchange: "couldn't finish spotify login — try again"
+          auth: "The Spotify sign-in was cancelled. Try again",
+          access_denied: "The Spotify sign-in was cancelled. Try again", /* what spotify actually sends */
+          bad_state: "The sign-in took too long. Try again",
+          token_exchange: "Spotify did not finish the sign-in. Try again"
         };
-        landingErr.textContent = msgs[err] || "login failed — try again";
+        landingErr.textContent = msgs[err] || "The sign-in failed. Try again";
       }
     } catch (e) {}
   })();

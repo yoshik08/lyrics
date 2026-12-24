@@ -32,9 +32,10 @@ It's the standalone version of the synced-lyrics overlay on [yoshik.xyz](https:/
 
 ## Features
 
-- **Lined view by default.** Synced lines, with karaoke one click away (K): one focus word on a tilted highlight box, earlier words linger in a muted colour, upcoming words fade in small. Your choice is remembered; tracks without word timing stay in line view.
-- **Four styles:** Ship, Fisheye, Fisheye Visual and Visual (keys 1–4), with a settings bar for the lyric, highlight and secondary colours, remembered in your browser.
-- **Playback controls** (Premium): play, pause, next and previous.
+- **Thirteen styles**: Poster, Wall, Record, Icons, Messages, Focus, Reels, Stars, Drift, Lens, Lens and icons, Code and Lines. Arrow keys, a sideways swipe or "All styles" switch between them. Songs without word timing fall back to Lines.
+- **Works before you sign in.** A made-up song plays on the front page, so every style can be tried first.
+- **Size, font and colour**, remembered in your browser. By default the colours come from the album cover.
+- **Playback controls** (Premium): play, pause, next, previous, and a click on the progress bar jumps there.
 - **Per-song sync.** The sync pill's +/- adjusts that song only. It's saved per track and shown on the pill when set; hold to reset.
 - **Headphones mode** (button or `H`): shows lyrics 225 ms later to match Bluetooth audio delay. Off by default.
 
@@ -90,7 +91,8 @@ It's the owner's measured value for their headphones (`HEADPHONES_MS` in `script
   syllable timings → lrcmux/NetEase word timings with LRCLIB/YTMusic
   calibration → LRCLIB lines). Misses and failures are cached for 30s only;
   real hits for an hour.
-- **Karaoke** (`karaoke.js` + `karaoke.css`): Verci-style per-word display.
+- **Styles** (`styles.js`): one stage, all looks a function of the playback position. `ui.js` is the room around it: panels, demo song, choices. Ideas for several styles come from [Verci](https://www.verci.xyz), a lyrics app for Mac and Windows; the code here is our own.
+- **Karaoke** (`karaoke.js` + `karaoke.css`), used by Icons, Drift and both Lens styles: Verci-style per-word display.
   One focus word on a tilted highlight box, earlier words linger in a muted
   secondary colour, upcoming words fade in small. Four styles — Ship, Fisheye,
   Fisheye Visual, Visual (keys 1-4) — and a settings bar for the lyric /
