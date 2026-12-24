@@ -329,7 +329,7 @@ export default async function handler(req, res) {
           const tName = (x.trackName || x.name || "").toLowerCase();
           if (isUnwantedVariant(tName, reqTitleLower)) continue;
           const diff = duration > 0 ? Math.abs((x.duration || 0) - duration) : 0;
-          if (duration > 0 && diff > 10) continue; // Widen tolerance for refs only
+          if (duration > 0 && diff > 3) continue; // another edit of the song would calibrate the words to the wrong place
           if (x.syncedLyrics) { best = x; break; }
         }
         if (!best) return null;
@@ -435,7 +435,9 @@ export default async function handler(req, res) {
         
         if (matches.length) {
           usedSf = sf;
+          const off = (s) => Math.round(Math.abs((s.attributes?.durationInMillis || 0) - duration * 1000) / 700);
           matches.sort((a, b) => {
+             if (duration > 0 && off(a) !== off(b)) return off(a) - off(b);
              const aExp = a.attributes?.contentRating === "explicit" ? 1 : 0;
              const bExp = b.attributes?.contentRating === "explicit" ? 1 : 0;
              return bExp - aExp;

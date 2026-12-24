@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); }, app = $("lyricsOverlay"), root = document.documentElement, LIST = lyStyles.LIST;
   var mem = {}; try { mem = JSON.parse(localStorage.getItem("lyLook") || "{}"); } catch (e) {}
   var INK = { lyric: "#ffffff", highlight: "#ff3d8b", secondary: "#d6906c" };
-  var look = { style: mem.style || "wall", size: mem.size || 100, font: mem.font || "bricolage", match: mem.match !== false, ink: Object.assign({}, INK, mem.ink) }, cover = null, demo = true;
+  var look = { style: mem.style || "wall", size: mem.size || 100, font: mem.font || "bricolage", match: mem.match !== false, ink: Object.assign({}, INK, mem.ink) }, cover = null, demo = true, whole = false;
   function keep() { try { localStorage.setItem("lyLook", JSON.stringify(look)); } catch (e) {} }
   var still = matchMedia("(prefers-reduced-motion: reduce)");
   var FONTS = { bricolage: ["Bricolage", '"Bricolage Grotesque"', '"wdth" 88'], grotesk: ["Grotesk", "Text", "normal"], serif: ["Serif", '"Instrument Serif"', "normal"], round: ["Rounded", 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito"', "normal"], mono: ["Mono", '"Geist Mono"', "normal"] };
@@ -25,11 +25,11 @@
     root.style.setProperty("--face", f[1]); root.style.setProperty("--faceset", f[2]); $("size").value = look.size; $("sizeV").textContent = look.size + "%";
     document.querySelectorAll("#fonts button").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.f === look.font)); }); colours(); fs();
   }
-  function fs() { root.style.setProperty("--fs", Math.max(34, Math.min(170, innerWidth * .105, innerHeight * .16)) * look.size / 100 + "px"); }
+  function fs() { root.style.setProperty("--fs", Math.max(38, Math.min(170, innerWidth * (innerWidth < 700 ? .118 : .105), innerHeight * .16)) * look.size / 100 + "px"); }
   function pick(id, own) {
     look.style = id; if (own) keep(); name(id);
     if (demo) { $("lyricsClassicView").style.display = id === "lines" ? "" : "none"; $("lyricsKaraokeView").style.display = id === "lines" ? "none" : ""; if (id === "lines") lines(); }
-    if (id !== "lines" && stage) { stage.setStyle(id); snap = true; }
+    if (id !== "lines" && stage) { stage.setStyle(whole && !demo ? "wall" : id); snap = true; }
     if (!demo && window.LY) LY.words(id !== "lines");
   }
   function go(d) { var i = LIST.findIndex(function (s) { return s.id === look.style; }); pick(LIST[(i + d + LIST.length) % LIST.length].id, true); }
@@ -55,7 +55,9 @@
   window.lyUI = {
     stage: function (s) { stage = s; }, demo: setDemo, checks: checks,
     get wantsWords() { return look.style !== "lines"; },
-    mode: function (words) { if (demo) return; if (words) { if (look.style !== "lines") { stage.setStyle(look.style); name(look.style); } } else name("lines", look.style !== "lines" && st.song ? "This song has no word timing, so it is shown line by line" : null); },
+    isDemo: function () { return demo; }, demoSeek: function (ms) { demoAt = ms; snap = true; demoOn = true; icons(); },
+    whole: function (on) { whole = on; },
+    mode: function (words) { if (demo) return; if (!words) return name("lines"); if (whole) { stage.setStyle("wall"); name("wall", "This song has no word timing, so it goes line by line"); } else if (look.style !== "lines") { stage.setStyle(look.style); name(look.style); } },
     cover: function (c) { cover = c.ink; light(c.a, c.b); colours(); }
   };
 
@@ -90,5 +92,6 @@
     requestAnimationFrame(function run(n) { if (!$("sheet").open) { minis.forEach(function (m) { if (m.s) { m.s.clear(); m.box.textContent = ""; m.s = null; } }); return; } requestAnimationFrame(run); var dt = l ? Math.min(80, n - l) : 16; l = n; if (!still.matches) t = (t + dt) % LONG; minis.forEach(function (m) { if (!m.seen) return; if (!m.s) { m.s = lyStyles.create(m.box, { small: true, reduced: function () { return still.matches; } }); m.s.setStyle(m.id); m.s.setWords(WORDS); m.s.setColors(look.match && cover ? cover : look.ink); } m.s.update(t, dt, false); }); });
   }
   $("all").addEventListener("click", sheet); $("sheetX").addEventListener("click", function () { $("sheet").close(); }); $("sheet").addEventListener("click", function (e) { if (e.target === this) this.close(); });
+  $("lookB").addEventListener("click", function () { var on = app.classList.toggle("look-on"); this.setAttribute("aria-expanded", String(on)); panel(null); });
   addEventListener("resize", fs); fs();
 })();

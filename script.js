@@ -36,13 +36,13 @@
      corrects drift: tiny drift is ignored, moderate drift is absorbed
      gradually (no visible jump), large drift/seek hard-resets. */
   var SYNC = { POLL_MS: 3500, OPEN_POLL_MS: 2000,
-               SNAP_MS: 120, IGNORE_MS: 15, SLEW_MS: 150, WINDOW: 4 };
+               SNAP_MS: 450, IGNORE_MS: 8, SLEW_MS: 700, WINDOW: 12 };
   function createPlaybackClock(nowFn) {
     nowFn = nowFn || function () { return performance.now(); };
     var baseMs = 0, basePerf = 0, playing = false, corrMs = 0, corrStart = 0;
     function get(now) {
       var pos = baseMs + (playing ? now - basePerf : 0);
-      if (corrMs) { var e = now - corrStart; if (e >= SYNC.SLEW_MS) corrMs = 0; else pos += corrMs * (1 - e / SYNC.SLEW_MS); }
+      if (corrMs) { var e = now - corrStart; if (e >= SYNC.SLEW_MS) corrMs = 0; else { var q = 1 - e / SYNC.SLEW_MS; pos += corrMs * q * q; } }
       return pos;
     }
     return {
@@ -73,13 +73,12 @@
   /* freshest-sample envelope: Spotify's progress_ms is only ever stale (late), never early,
      so among recent good samples the one projecting furthest is the least stale */
   function envelopeTarget(win, now) {
-    var minUnc = Infinity, best = -Infinity, i;
+    var minUnc = Infinity, est = [], i;
     for (i = 0; i < win.length; i++) minUnc = Math.min(minUnc, win[i].unc);
-    for (i = 0; i < win.length; i++) {
-      if (win[i].unc > 2 * minUnc + 20) continue;
-      best = Math.max(best, win[i].pos + (now - win[i].at));
-    }
-    return best;
+    for (i = 0; i < win.length; i++) if (win[i].unc <= 2 * minUnc + 20) est.push(win[i].pos + (now - win[i].at));
+    est.sort(function (a, b) { return b - a; });
+    /* with enough samples, the two freshest are averaged so that one odd answer can not pull the clock ahead */
+    return est.length >= 5 ? (est[0] + est[1]) / 2 : est[0];
   }
 
   /* lyric index lookup: advance forward from the hint when playing normally
@@ -711,7 +710,7 @@
   var lyrLeadMs = 0;
   var kLeadMs = 150;
   try {
-    if (localStorage.getItem("lyrLeadV") !== "4") {
+    if (localStorage.getItem("lyrLeadV") !== "5") {
       /* clean slate: older builds shifted and saved offsets silently (mouse wheel over the sync pill,
          provider presets, a global default that leaked into every song) */
       var stale = [];
@@ -720,7 +719,7 @@
         if (/^(kLead|lLead|lyrLead):/.test(lk) || lk === "kLeadMs" || lk === "lyrLeadMs") stale.push(lk);
       }
       stale.forEach(function (k) { localStorage.removeItem(k); });
-      localStorage.setItem("lyrLeadV", "4");
+      localStorage.setItem("lyrLeadV", "5");
     }
   } catch (e) {}
   var karaokeMode = false; /* lined view by default; karaoke only if you picked it */
@@ -737,7 +736,7 @@
   var lyrInflight = {};
   var lyrRaf = 0, lyrActiveIdx = -1, lyrUserScrollAt = 0, lyrRenderedKey = null;
   var karaokeWordList = [];
-  var kActiveIdx = -1;
+  var kActiveIdx = -1, kWhole = false;
   var kIdleTimer = null;
   var kCamY = 0;
   var kSnapNext = true;
@@ -820,7 +819,8 @@
   var vk = lyStyles.create(karaokeStage, {
     reduced: function () { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; },
     iconKey: function (t) { return emojiFor(t); },
-    iconNode: emojiNode
+    iconNode: emojiNode,
+    onSeek: function (ms) { if (lyUI.isDemo()) lyUI.demoSeek(ms); else if (spState.durationMs) LY.seek(ms / spState.durationMs); }
   });
   lyUI.stage(vk);
   window.LY = {
@@ -907,16 +907,19 @@
   document.getElementById("syncPlus").addEventListener("click", function() { nudgeSync(50); });
   document.getElementById("syncMinus").addEventListener("click", function() { nudgeSync(-50); });
 
-  /* karaoke lead by word source: apple syllable timings are exact; the others carry the provider
-     bias this code has always applied. used whenever a track has no custom offset. */
+  /* how early or late each source is, in ms, measured on 24 songs against Apple's own syllable timings (Dec 2026):
+     NetEase words +40, KuGou words -80, Deezer words +130; LRCLIB lines +40, lrcmux +90, NetEase +120. A source that
+     runs late is shown that much sooner. SEE_MS covers the frame it takes to paint. */
+  var SEE_MS = 35;
+  function bias(src, words) {
+    src = String(src || "").toLowerCase();
+    if (src === "apple") return 0;
+    if (words) return src === "netease" ? 40 : src === "kugou" ? -80 : 130;
+    return src === "lrclib" ? 40 : src === "netease" ? 120 : 90;
+  }
   function autoKLead(key) {
-    var entry = lyrStore.get(key || spState.key);
-    var src = entry ? String(entry.wordSource || "").toLowerCase() : "";
-    var prov = entry ? String(entry.calibProvider || entry.wordProvider || "").toLowerCase() : "";
-    if (src === "netease" || prov === "netease") return -400;
-    if (prov === "kugou" || src === "kugou") return -100;
-    if (src === "apple" || prov === "apple") return 0;
-    return 150;
+    var e = lyrStore.get(key || spState.key); if (!e) return SEE_MS;
+    return SEE_MS + (e.wordLines ? bias(e.wordProvider || e.calibProvider || e.wordSource, true) : bias(e.lineSource, false));
   }
   /* resting label: "Sync" when on auto, the offset itself (tinted) when this track is nudged,
      so a shifted song can never look normal */
@@ -1033,8 +1036,12 @@
       });
     });
 
+    /* no word timing: the wall takes whole lines instead */
+    kWhole = !anyHasWords;
+    if (kWhole) lines.forEach(function (ln, i) { var nx = lines[i + 1]; if (ln.text) karaokeWordList.push({ start: ln.time, end: nx ? nx.time : ln.time + 6000, text: ln.text, lineIdx: i, whole: true }); });
+
     var seenSongEmojis = {};
-    karaokeWordList.forEach(function(kw) {
+    if (!kWhole) karaokeWordList.forEach(function(kw) {
       var se = emojiFor(kw.text);
       if (se && !seenSongEmojis[se]) {
         seenSongEmojis[se] = true;
@@ -1044,9 +1051,10 @@
         }
       }
     });
+    lyUI.whole(kWhole);
     if (vk) { vk.setWords(karaokeWordList); kSnapNext = true; }
 
-    updateKaraokeToggle(anyHasWords);
+    updateKaraokeToggle(karaokeWordList.length > 0);
     setLyricsPadding();
   }
 
@@ -1100,7 +1108,7 @@
     var base = "api/lyrics?artist=" + encodeURIComponent((artist || "").split(",")[0]) +
       "&title=" + encodeURIComponent(title) +
       "&duration=" + Math.round((durationMs || 0) / 1000) +
-      (spState.isrc ? "&isrc=" + encodeURIComponent(spState.isrc) : "") + "&v=6";
+      (spState.isrc ? "&isrc=" + encodeURIComponent(spState.isrc) : "") + "&v=8";
 
     /* never swallow a non-ok response: a 429 must reach the rate-limit path, and a 5xx / network
        failure must NOT be cached as "this song has no lyrics". */

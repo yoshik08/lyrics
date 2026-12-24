@@ -90,7 +90,8 @@
     if (timed) {
       const starts = new Set(); let blank = false, at = 0;
       text.forEach((t) => { if (!t) { blank = true; return; } const k = key(t); for (let i = at; i < Math.min(at + 4, d.lines.length); i++) if (key(d.lines[i].text) === k) { if (blank) starts.add(i); at = i + 1; break; } blank = false; });
-      lines = d.lines.map((l, i) => ({ t: l.time, text: l.text, gap: i > 0 && (starts.size ? starts.has(i) : l.time - d.lines[i - 1].time > 7500) }));
+      const late = { apple: 0, lrclib: 40, netease: 120 }[d.source] ?? 90; // how far each source runs behind the singer, measured
+      lines = d.lines.map((l, i) => ({ t: Math.max(0, l.time - late), text: l.text, gap: i > 0 && (starts.size ? starts.has(i) : l.time - d.lines[i - 1].time > 7500) }));
     } else { let blank = false; text.forEach((t) => { if (!t) { blank = true; return; } lines.push({ text: t, gap: blank && lines.length > 0 }); blank = false; }); }
     if (!lines.length) return note("No lyrics for this one yet. It may be instrumental, or too new.");
     words.className = "words" + (timed ? " timed" : "");

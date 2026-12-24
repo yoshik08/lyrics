@@ -10,8 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14'/%3E%3Cpath d='M14 20h22M14 32h36M14 44h15' stroke='%23fff' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/full.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Bricolage-wdth.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="karaoke.css?v=5">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="karaoke.css?v=6">
+<link rel="stylesheet" href="wall.css?v=6">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="demo">
 <div class="app" id="lyricsOverlay">
@@ -27,6 +28,7 @@
       <button type="button" data-panel="size">Size</button><button type="button" data-panel="font">Font</button><button type="button" data-panel="colour">Colour</button><button type="button" data-panel="timing">Timing</button>
     </div>
     <div class="right">
+      <button class="lookb" id="lookB" type="button" aria-expanded="false">Look</button>
       <button class="full" id="fsBtn" type="button" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button class="stat" type="button" data-panel="status" aria-label="Spotify status"><i id="dot"></i>Spotify</button>
     </div>
@@ -83,9 +85,10 @@
 <dialog class="sheet" id="sheet" aria-label="All styles"><div class="sheet-h"><h2>All styles</h2><button type="button" id="sheetX">Close</button></div><div class="grid" id="grid"></div></dialog>
 
 <script src="widths.js"></script>
-<script src="karaoke.js?v=5"></script>
-<script src="styles.js?v=5"></script>
-<script src="ui.js?v=5"></script>
-<script src="script.js?v=5"></script>
+<script src="karaoke.js?v=6"></script>
+<script src="wall.js?v=6"></script>
+<script src="styles.js?v=6"></script>
+<script src="ui.js?v=6"></script>
+<script src="script.js?v=6"></script>
 </body>
 </html>

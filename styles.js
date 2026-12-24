@@ -75,22 +75,14 @@
   };
   /* ---------- Wall ---------- */
   R.wall = function (c) {
-    var col, L, y = null, act = -1;
-    function place() { L.forEach(function (l) { l.y = l.e.offsetTop + l.e.offsetHeight / 2; }); }
+    var w;
     return {
       words: function () {
-        c.root.textContent = ""; col = el("wa", c.root); y = null; act = -1; L = phrases(c.words, 99);
-        L.forEach(function (l) { l.e = el("wa-l", col); l.w.forEach(function (w, i) { w._s = document.createElement("span"); w._s.textContent = w.text; l.e.appendChild(w._s); if (i < l.w.length - 1) l.e.appendChild(document.createTextNode(" ")); }); l.on = null; }); place();
+        c.root.textContent = ""; w = ykWall.create(c.root, { small: c.small, reduced: function () { return c.rm; }, onSeek: c.seek });
+        var L = [], by = null; c.words.forEach(function (x) { if (x.whole) { L.push({ time: x.start, end: x.end, text: x.text }); return; } if (!by || by.li !== x.lineIdx) { by = { li: x.lineIdx, time: x.start, words: [] }; L.push(by); } by.words.push({ text: x.text, start: x.start, end: x.end }); }); w.set(L);
       },
-      resize: function () { if (L) place(); },
-      update: function (pos, dt, snap) {
-        if (!L.length) return; var i = Math.max(0, last(L, pos + 120)), l = L[i], n = L[i + 1], f = n ? clamp((pos - (n.start - 420)) / 420, 0, 1) : 0; f = f * f * (3 - 2 * f);
-        var t = l.y + (n ? (n.y - l.y) * f : 0); y = snap || y == null || c.rm ? t : y + (t - y) * (1 - Math.exp(-dt / 130));
-        col.style.transform = "translateY(" + (c.H * 0.46 - y).toFixed(1) + "px)";
-        if (i !== act) { L.forEach(function (q, k) { var s = Math.abs(k - i); q.e.style.opacity = s > 6 ? 0 : 1; }); }
-        for (var k = Math.max(0, Math.min(i, act) - 1); k <= Math.min(L.length - 1, Math.max(i, act) + 1); k++) L[k].w.forEach(function (w) { var s = pos < w.start ? "" : k < i ? "was" : pos < w.end + 60 ? "on" : "sung"; if (w._s.className !== s) w._s.className = s; });
-        if (snap) L.forEach(function (q, k) { q.w.forEach(function (w) { w._s.className = k < i ? "was" : pos < w.start ? "" : "sung"; }); }); act = i;
-      }
+      resize: function () { if (w) w.resize(); },
+      update: function (pos, dt, snap) { w.update(pos, dt, snap); }
     };
   };
   /* ---------- Focus ---------- */
@@ -223,13 +215,13 @@
     var vkBox = document.createElement("div"); vkBox.className = "vk"; vkBox.innerHTML = '<div class="vk-world"></div>'; stage.appendChild(vkBox);
     var base = document.createElement("div"); base.className = "ly-root"; stage.appendChild(base);
     var vk = root.ykVK.create(vkBox, opts), OLD = { ship: 1, fisheye: 1, "fisheye-visual": 1, visual: 1 };
-    var c = { stage: stage, root: base, words: [], W: 1, H: 1, fs: 60, size: 1, rm: false, col: { lyric: "#ffffff", highlight: "#ff3d8b", secondary: "#d6906c" }, font: '"Bricolage Grotesque"', px: null, py: null, small: !!opts.small }, id = "full", now = null, dirty = true;
-    function size() { c.W = stage.clientWidth || 1; c.H = stage.clientHeight || 1; c.fs = clamp(Math.min(c.W * 0.105, c.H * 0.16), c.small ? 10 : 34, 170) * c.size; stage.style.setProperty("--fs", c.fs.toFixed(1) + "px"); }
+    var c = { stage: stage, root: base, words: [], W: 1, H: 1, fs: 60, size: 1, rm: false, col: { lyric: "#ffffff", highlight: "#ff3d8b", secondary: "#d6906c" }, font: '"Bricolage Grotesque"', px: null, py: null, small: !!opts.small, seek: opts.onSeek }, id = "full", now = null, dirty = true;
+    function size() { c.W = stage.clientWidth || 1; c.H = stage.clientHeight || 1; c.fs = clamp(Math.min(c.W * (c.W < 700 ? 0.118 : 0.105), c.H * 0.16), c.small ? 10 : 38, 170) * c.size; stage.style.setProperty("--fs", c.fs.toFixed(1) + "px"); }
     function mount() { base.textContent = ""; base.className = "ly-root is-" + id; now = OLD[id] || id === "lines" ? null : R[id](c); vkBox.style.display = OLD[id] ? "" : "none"; if (OLD[id]) { vk.setStyle(id); vk.resize(); vk.setWords(c.words); } else if (now) now.words(); dirty = true; }
     stage.addEventListener("pointermove", function (e) { var r = stage.getBoundingClientRect(); c.px = e.clientX - r.left; c.py = e.clientY - r.top; }, { passive: true });
     ["pointerleave", "pointerup", "pointercancel"].forEach(function (n) { stage.addEventListener(n, function (e) { if (n === "pointerleave" || e.pointerType !== "mouse") c.px = c.py = null; }); });
     var api = {
-      setWords: function (w) { c.words = (w || []).map(function (x, i) { return { i: i, text: x.text, start: x.start, end: Math.max(x.end, x.start + 60), lineIdx: x.lineIdx || 0 }; }); c.words.forEach(function (x, i) { var n = c.words[i + 1]; if (n) x.end = Math.max(x.start + 60, Math.min(x.end, n.start)); }); size(); mount(); },
+      setWords: function (w) { c.words = (w || []).map(function (x, i) { return { i: i, text: x.text, start: x.start, end: Math.max(x.end, x.start + 60), lineIdx: x.lineIdx || 0, whole: !!x.whole }; }); c.words.forEach(function (x, i) { var n = c.words[i + 1]; if (n) x.end = Math.max(x.start + 60, Math.min(x.end, n.start)); }); size(); mount(); },
       clear: function () { api.setWords([]); },
       setStyle: function (n) { if (n === id && now) return; id = n; stage.dataset.look = n; mount(); },
       setColors: function (k) { Object.assign(c.col, k); for (var n in k) stage.style.setProperty("--" + n, k[n]); vk.setColors(k); },

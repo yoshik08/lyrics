@@ -103,11 +103,10 @@ It's the owner's measured value for their headphones (`HEADPHONES_MS` in `script
   track has no word timing). Same 2s poll interval and drift-correcting
   playback clock as the personal site; a change of Spotify's `timestamp`
   (play/pause/skip/scrub) resets the clock's sample window.
-- **Sync offsets**: nothing is baked in — the automatic lead is 0 for lines
-  and per word source for karaoke (Apple 0, Kugou -100, NetEase -400, others
-  +150, the provider biases this code has always applied). The sync pill's
-  +/- adjust **that song only** (saved per track, shown permanently on the
-  pill when set; hold to reset). Mouse-wheel does nothing on purpose.
+- **Sync offsets**: each source is corrected by how early or late it really runs,
+  measured on 24 songs against syllable timings (NetEase words +40 ms, KuGou −80,
+  Deezer +130; LRCLIB lines +40). The clock believes the freshest of the last twelve
+  answers from Spotify and eases corrections in
 - **Headphones** (button or `H`): a manual, per-browser toggle, OFF by default,
   that shows lyrics 225 ms later to match Bluetooth audio delay. 225 ms is the
   owner's measured value (`HEADPHONES_MS` in `script.js`), not a universal one.
