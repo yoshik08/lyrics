@@ -6,8 +6,8 @@
 (function (root) {
   "use strict";
   var LIST = [
-    { id: "full", name: "Poster", line: "Every word as wide as the screen" },
     { id: "wall", name: "Wall", line: "The whole song on one wall, rising as it is sung" },
+    { id: "full", name: "Poster", line: "Every word as wide as the screen" },
     { id: "dots", name: "Record", line: "A spinning record whose dots jump into the words. Touch it" },
     { id: "visual", name: "Icons", line: "One word at a time, with a drawing for the ones that have one" },
     { id: "messages", name: "Messages", line: "The song as a chat that types itself" },
@@ -84,8 +84,8 @@
       },
       resize: function () { if (L) place(); },
       update: function (pos, dt, snap) {
-        if (!L.length) return; var i = Math.max(0, last(L, pos + 120)), l = L[i], n = L[i + 1], f = n ? out((pos - (n.start - 240)) / 240) : 0; if (pos < n?.start - 240) f = 0;
-        var t = l.y + (n ? (n.y - l.y) * f : 0); y = snap || y == null || c.rm ? t : y + (t - y) * (1 - Math.exp(-dt / 170));
+        if (!L.length) return; var i = Math.max(0, last(L, pos + 120)), l = L[i], n = L[i + 1], f = n ? clamp((pos - (n.start - 420)) / 420, 0, 1) : 0; f = f * f * (3 - 2 * f);
+        var t = l.y + (n ? (n.y - l.y) * f : 0); y = snap || y == null || c.rm ? t : y + (t - y) * (1 - Math.exp(-dt / 130));
         col.style.transform = "translateY(" + (c.H * 0.46 - y).toFixed(1) + "px)";
         if (i !== act) { L.forEach(function (q, k) { var s = Math.abs(k - i); q.e.style.opacity = s > 6 ? 0 : 1; }); }
         for (var k = Math.max(0, Math.min(i, act) - 1); k <= Math.min(L.length - 1, Math.max(i, act) + 1); k++) L[k].w.forEach(function (w) { var s = pos < w.start ? "" : k < i ? "was" : pos < w.end + 60 ? "on" : "sung"; if (w._s.className !== s) w._s.className = s; });

@@ -91,6 +91,8 @@ export default async function handler(req, res) {
   const title = String(req.query.title || "").slice(0, 200);
   const duration = parseFloat(req.query.duration) || 0; // seconds
   const mode = req.query.mode === "word" ? "word" : "line";
+  // the public search page: anyone can call it, so it never spends the owner's Apple Music token
+  const open = req.query.open === "1";
   const isrc = String(req.query.isrc || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
   if (!artist || !title)
     return res.status(400).json({ error: "artist and title required" });
@@ -256,10 +258,10 @@ export default async function handler(req, res) {
           if (lines.length && !(duration > 0 && lines[lines.length - 1].time > (duration + 2) * 1000)) {
             if (diff <= 3 && diff < bestSyncedScore) {
               bestSyncedScore = diff;
-              bestSynced = { source: "lrclib", wordSync: false, lines };
+              bestSynced = { source: "lrclib", wordSync: false, lines, text: x.plainLyrics || "" };
             } else if (diff > 3 && diff < bestSyncedLRScore) {
               bestSyncedLRScore = diff;
-              bestSyncedLR = { source: "lrclib", wordSync: false, lines };
+              bestSyncedLR = { source: "lrclib", wordSync: false, lines, text: x.plainLyrics || "" };
             }
           }
         }
@@ -360,7 +362,7 @@ export default async function handler(req, res) {
     const to = setTimeout(() => acObj.abort(), 8000);
     const signal = acObj.signal;
     try {
-      if (process.env.APPLE_MEDIA_USER_TOKEN === undefined) return null;
+      if (open || process.env.APPLE_MEDIA_USER_TOKEN === undefined) return null;
       const mut = process.env.APPLE_MEDIA_USER_TOKEN;
       const dev = await getAppleToken(() => signal);
       if (!mut || !dev) return null;

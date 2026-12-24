@@ -3,89 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lyrics by yoshik</title>
-<meta name="description" content="The words of whatever you play on Spotify, big, in time, thirteen ways.">
+<title>Lyrics</title>
+<meta name="description" content="Search a song, read the words. No account, no ads.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14'/%3E%3Cpath d='M14 20h22M14 32h36M14 44h15' stroke='%23fff' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/full.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/Bricolage-wdth.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="karaoke.css?v=4">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="find.css?v=1">
 </head>
-<body class="demo">
-<div class="app" id="lyricsOverlay">
-  <div class="back" aria-hidden="true"><div class="back-art" id="lyricsBg"></div><div class="back-light"></div></div>
+<body class="home">
+<div class="glow" id="glow" aria-hidden="true"></div>
+<header>
+  <a class="brand" href="./" id="brand">lyrics</a>
+  <form id="form" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4 4"/></svg>
+    <input id="q" type="search" placeholder="Song, artist, or both" aria-label="Search for a song" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+  </form>
+  <a class="spot" id="spot" href="api/auth/login"><i></i><span>Connect Spotify</span></a>
+</header>
 
-  <div class="stage" id="lyricsKaraokeView"><div id="karaokeStage"></div></div>
-  <div class="plain" id="lyricsClassicView" style="display:none"><div class="lyrics-lines" id="lyricsLines"></div></div>
-  <p class="hint" id="lyricsHint" role="status"></p>
-
-  <header class="bar">
-    <a class="brand" href="https://yoshik.xyz">lyrics</a>
-    <div class="tools" role="group" aria-label="How it looks">
-      <button type="button" data-panel="size">Size</button><button type="button" data-panel="font">Font</button><button type="button" data-panel="colour">Colour</button><button type="button" data-panel="timing">Timing</button>
-    </div>
-    <div class="right">
-      <button class="full" id="fsBtn" type="button" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <button class="stat" type="button" data-panel="status" aria-label="Spotify status"><i id="dot"></i>Spotify</button>
-    </div>
-  </header>
-
-  <section class="panel" id="p-size" hidden aria-label="Size"><label class="slide"><span>A</span><input id="size" type="range" min="60" max="150" step="1" value="100" aria-label="Size of the words"><b>A</b></label><div class="row"><span id="sizeV">100%</span><button type="button" id="sizeR">Reset</button></div></section>
-  <section class="panel" id="p-font" hidden aria-label="Font"><div class="fonts" id="fonts" role="radiogroup" aria-label="Font"></div><p>Poster keeps its own, because it has to stretch.</p></section>
-  <section class="panel" id="p-colour" hidden aria-label="Colour">
-    <label class="row sw"><span>Match the album cover</span><input id="match" type="checkbox" role="switch"></label>
-    <div class="inks"><label><input type="color" data-c="lyric">Words</label><label><input type="color" data-c="highlight">Highlight</label><label><input type="color" data-c="secondary">The rest</label></div>
-    <button type="button" id="inkR">Reset colours</button>
-  </section>
-  <section class="panel" id="p-timing" hidden aria-label="Timing">
-    <div class="nudge"><button id="syncMinus" type="button" aria-label="Words later">Later</button><button id="syncBtn" type="button" title="Resync (S). Hold to reset"><span id="syncLabel">Sync</span></button><button id="syncPlus" type="button" aria-label="Words earlier">Earlier</button></div>
-    <p>Moves this song only. Hold the middle button to put it back.</p>
-    <button class="row sw as" id="hpToggle" type="button" role="switch" aria-pressed="false" title="Headphones (H)"><span>Bluetooth headphones<small>Shows the words 225 ms later</small></span><i></i></button>
-  </section>
-  <section class="panel right-p" id="p-status" hidden aria-label="Spotify status">
-    <ul class="checks"><li id="s-in">Signed in with Spotify</li><li id="s-play">Something is playing</li><li id="s-song">Lyrics found</li><li id="s-word">Timed word by word</li></ul>
-    <button id="lyricsClose" type="button">Sign out</button>
+<main>
+  <section id="find">
+    <h1>Which song?</h1>
+    <p class="say" id="say" role="status"></p>
+    <div id="recentBox" hidden><h2>You looked at</h2><div class="covers" id="recent"></div></div>
+    <ol class="list" id="list"></ol>
+    <div id="topBox" hidden><h2>Popular today</h2><div class="covers" id="top"></div></div>
   </section>
 
-  <div class="style">
-    <h1 class="sr">Lyrics for whatever you play on Spotify</h1>
-    <p class="style-n" id="styleN" aria-live="polite"></p>
-    <p class="style-l" id="styleL"></p>
-    <div class="style-b">
-      <button class="arrow" id="prev" type="button" aria-label="Previous style"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-      <button class="arrow" id="next" type="button" aria-label="Next style"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
-      <button class="allb" id="all" type="button">All styles</button>
-      <button id="karaokeToggle" type="button" hidden></button>
-    </div>
-  </div>
-
-  <div class="connect" id="landingView" style="display:none">
-    <a class="go" href="api/auth/login">Connect Spotify</a>
-    <p>Shows the words of whatever you play, on any device. This is a made-up song.</p>
-    <p class="err" id="landingErr" role="alert"></p>
-  </div>
-
-  <footer class="deck">
-    <img id="lyricsArt" alt="">
-    <div class="deck-t"><a id="lyricsTitle" target="_blank" rel="noopener"></a><span id="lyricsArtist"></span></div>
-    <div class="deck-c" id="playbackControls">
-      <button id="pbPrev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24"><path class="f" d="M7 5v14M20 5 9 12l11 7z"/></svg></button>
-      <button class="pb-play" id="pbPlay" type="button" aria-label="Play or pause"><svg class="ic-play" viewBox="0 0 24 24"><path class="f" d="M7 4l13 8-13 8z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" style="display:none"><path class="f" d="M7 4h3.500v16H7zM14 4h3.500v16H14z"/></svg></button>
-      <button id="pbNext" type="button" aria-label="Next song"><svg viewBox="0 0 24 24"><path class="f" d="M17 5v14M4 5l11 7-11 7z"/></svg></button>
-    </div>
-    <span class="time" id="pbTime"></span>
-    <div class="prog" id="seek"><i id="lyricsProg"></i></div>
-  </footer>
-</div>
-
-<dialog class="sheet" id="sheet" aria-label="All styles"><div class="sheet-h"><h2>All styles</h2><button type="button" id="sheetX">Close</button></div><div class="grid" id="grid"></div></dialog>
-
-<script src="widths.js"></script>
-<script src="karaoke.js?v=4"></script>
-<script src="styles.js?v=4"></script>
-<script src="ui.js?v=4"></script>
-<script src="script.js?v=4"></script>
+  <article id="song" hidden>
+    <aside>
+      <img id="art" alt="">
+      <div class="who"><h1 id="title"></h1><p id="artist"></p></div>
+      <div class="acts" id="acts">
+        <button class="play" id="play" type="button" aria-pressed="false">Follow along</button>
+        <button id="copy" type="button">Copy</button>
+        <span class="sizes"><button id="less" type="button" aria-label="Smaller words">A</button><button id="more" type="button" aria-label="Bigger words">A</button></span>
+      </div>
+      <p class="tip" id="tip"></p>
+    </aside>
+    <div class="words" id="words" aria-live="off"></div>
+  </article>
+</main>
+<footer><a href="https://yoshik.xyz">yoshik</a><a href="live.html">Live styles</a></footer>
+<script src="find.js?v=1"></script>
 </body>
 </html>

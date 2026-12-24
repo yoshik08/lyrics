@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); }, app = $("lyricsOverlay"), root = document.documentElement, LIST = lyStyles.LIST;
   var mem = {}; try { mem = JSON.parse(localStorage.getItem("lyLook") || "{}"); } catch (e) {}
   var INK = { lyric: "#ffffff", highlight: "#ff3d8b", secondary: "#d6906c" };
-  var look = { style: mem.style || "full", size: mem.size || 100, font: mem.font || "bricolage", match: mem.match !== false, ink: Object.assign({}, INK, mem.ink) }, cover = null, demo = true, hands = false;
+  var look = { style: mem.style || "wall", size: mem.size || 100, font: mem.font || "bricolage", match: mem.match !== false, ink: Object.assign({}, INK, mem.ink) }, cover = null, demo = true;
   function keep() { try { localStorage.setItem("lyLook", JSON.stringify(look)); } catch (e) {} }
   var still = matchMedia("(prefers-reduced-motion: reduce)");
   var FONTS = { bricolage: ["Bricolage", '"Bricolage Grotesque"', '"wdth" 88'], grotesk: ["Grotesk", "Text", "normal"], serif: ["Serif", '"Instrument Serif"', "normal"], round: ["Rounded", 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito"', "normal"], mono: ["Mono", '"Geist Mono"', "normal"] };
@@ -15,7 +15,7 @@
   var WORDS = []; SONG.forEach(function (l, li) { var w = l[2].split(" "), n = l[2].length + w.length, t = l[0]; w.forEach(function (x) { var d = l[1] * (x.length + 2) / n; WORDS.push({ start: Math.round(t), end: Math.round(t + d * 0.94), text: x, lineIdx: li }); t += d; }); });
   var ART = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#2a1150"/><stop offset=".62" stop-color="#ff3d8b"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs><path fill="url(#a)" d="M0 0h100v64H0z"/><circle cx="50" cy="50" r="19" fill="#ffe9b0"/><path fill="#1a0b33" d="M0 64h100v36H0z"/><path stroke="#ff8a5c" stroke-width="2.4" stroke-linecap="round" d="M33 70h34M38 76h24M30 82h40M42 88h16M46 94h8"/></svg>');
 
-  var stage = null, demoAt = 0, demoOn = true, lastT = 0, snap = true, turn = 0;
+  var stage = null, demoAt = 0, demoOn = true, lastT = 0, snap = true;
   /* ---------- the look ---------- */
   function info(id) { return LIST.filter(function (s) { return s.id === id; })[0] || LIST[0]; }
   function name(id, note) { var s = info(id); $("styleN").textContent = s.name; $("styleL").textContent = note || s.line; }
@@ -27,7 +27,7 @@
   }
   function fs() { root.style.setProperty("--fs", Math.max(34, Math.min(170, innerWidth * .105, innerHeight * .16)) * look.size / 100 + "px"); }
   function pick(id, own) {
-    look.style = id; if (own) { hands = true; keep(); } name(id);
+    look.style = id; if (own) keep(); name(id);
     if (demo) { $("lyricsClassicView").style.display = id === "lines" ? "" : "none"; $("lyricsKaraokeView").style.display = id === "lines" ? "none" : ""; if (id === "lines") lines(); }
     if (id !== "lines" && stage) { stage.setStyle(id); snap = true; }
     if (!demo && window.LY) LY.words(id !== "lines");
@@ -40,7 +40,6 @@
   function mmss(t) { t = Math.floor(t / 1000); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); }
   function tick(now) {
     if (!demo) return; requestAnimationFrame(tick); var dt = lastT ? Math.min(100, now - lastT) : 16; lastT = now; if (demoOn) demoAt += dt; if (demoAt > LONG) { demoAt = 0; snap = true; }
-    if (!hands && !still.matches && demoOn) { turn += dt; if (turn > 8200) { turn = 0; var i = LIST.findIndex(function (s) { return s.id === look.style; }); pick(LIST[(i + 1) % (LIST.length - 1)].id); } }
     if (look.style === "lines") { var k = -1; SONG.forEach(function (l, j) { if (demoAt >= l[0]) k = j; }); [].forEach.call($("lyricsLines").children, function (e, j) { var c = "lyr-line" + (j < k ? " past" : j === k ? " active" : ""); if (e.className !== c) { e.className = c; if (j === k) $("lyricsLines").scrollTo({ top: e.offsetTop - $("lyricsLines").clientHeight * .45 + e.offsetHeight / 2, behavior: "smooth" }); } }); }
     else stage.update(demoAt, dt, snap); snap = false;
     $("lyricsProg").style.width = demoAt / LONG * 100 + "%"; $("pbTime").textContent = mmss(demoAt) + " / " + mmss(LONG);

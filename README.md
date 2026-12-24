@@ -19,21 +19,22 @@
   <a href="#local-dev">Local dev</a>
 </p>
 
-**lyrics is synced lyrics and karaoke for whatever you're playing on Spotify.** Connect your Spotify account and the page follows your playback with word-level karaoke, powered by Apple Music syllable timings where available, plus play, pause and skip controls.
+**Search a song, read the words.** No account needed. Follow along by pressing one button when the song starts, or by tapping the line you hear. Connect your Spotify account and `live.html` follows your playback with word-level karaoke, powered by Apple Music syllable timings where available, plus play, pause and skip controls.
 
 It's the standalone version of the synced-lyrics overlay on [yoshik.xyz](https://yoshik.xyz) (the [personal](https://github.com/yoshik08/personal) repo): same UI, same lyrics pipeline and same karaoke engine, but with per-user Spotify sign-in instead of one server-side account.
 
 <table>
   <tr><td><b>Where</b></td><td><a href="https://yoshik.xyz/lyrics">yoshik.xyz/lyrics</a>, in the browser</td></tr>
-  <tr><td><b>Needs</b></td><td>A Spotify account. Playback controls need Spotify Premium</td></tr>
+  <tr><td><b>Needs</b></td><td>Nothing for search. Following your playback needs a Spotify account, and its controls need Premium</td></tr>
   <tr><td><b>Sign-in</b></td><td>Spotify OAuth (PKCE). Tokens stay server-side in an encrypted cookie and never reach the browser</td></tr>
   <tr><td><b>Lyrics</b></td><td>Apple Music syllable timings, lrcmux and NetEase word timings, and LRCLIB lines</td></tr>
 </table>
 
 ## Features
 
-- **Thirteen styles**: Poster, Wall, Record, Icons, Messages, Focus, Reels, Stars, Drift, Lens, Lens and icons, Code and Lines. Arrow keys, a sideways swipe or "All styles" switch between them. Songs without word timing fall back to Lines.
-- **Works before you sign in.** A made-up song plays on the front page, so every style can be tried first.
+- **Thirteen styles**: Poster, Wall, Record, Icons, Messages, Focus, Reels, Stars, Drift, Lens, Lens and icons, Code and Lines. Arrow keys, a sideways swipe or "Change style" switch between them. Songs without word timing fall back to Lines.
+- **Search without signing in** (`index.html`, `find.js`): songs and covers come from the iTunes catalogue, words from LRCLIB, lrcmux and NetEase. The public search never uses the Apple Music token.
+- **Try the live styles first.** A made-up song plays on `live.html` until you connect.
 - **Size, font and colour**, remembered in your browser. By default the colours come from the album cover.
 - **Playback controls** (Premium): play, pause, next, previous, and a click on the progress bar jumps there.
 - **Per-song sync.** The sync pill's +/- adjusts that song only. It's saved per track and shown on the pill when set; hold to reset.

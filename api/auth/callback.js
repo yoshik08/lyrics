@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   const { code, state, error } = req.query || {};
   clearOAuthCookie(res); // single-use
 
-  const appRoot = "/lyrics/";
+  const appRoot = "/lyrics/live.html"; // the front page is the search; this is the page that follows Spotify
   if (error) return res.redirect(appRoot + "?error=" + encodeURIComponent(error));
 
   let saved = null;
