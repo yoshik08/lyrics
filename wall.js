@@ -50,7 +50,7 @@
       var i = cur; if (i >= 0 && i < L.length && pos >= L[i].time) { while (i + 1 < L.length && L[i + 1].time <= pos) i++; return i; }
       var lo = 0, hi = L.length - 1, a = -1; while (lo <= hi) { var m = (lo + hi) >> 1; if (L[m].time <= pos) { a = m; lo = m + 1; } else hi = m - 1; } return a;
     }
-    function state(l, k) { if (l.k !== k) { l.k = k; l.e.classList.toggle("now", k === "now"); l.e.classList.toggle("past", k === "past"); } }
+    function state(l, k) { if (l.k !== k) { l.k = k; l.e.classList.toggle("yw-now", k === "now"); l.e.classList.toggle("yw-past", k === "past"); } }
     function light(l, pos, all) {
       if (!l.words) return;
       for (var j = 0; j < l.words.length; j++) { var w = l.words[j], k = all === "past" ? "was" : all === "next" || pos < w.start ? "" : pos < w.end ? "on" : "sung"; if (w.k !== k) { w.k = k; w.e.className = k; } }

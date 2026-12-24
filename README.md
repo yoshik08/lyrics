@@ -2,7 +2,7 @@
 
 <p align="center">
   <img alt="Runs in the browser" src="https://img.shields.io/badge/platform-browser-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
-  <img alt="Spotify sign-in" src="https://img.shields.io/badge/sign--in-Spotify-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
+  <img alt="Sign-in optional" src="https://img.shields.io/badge/sign--in-optional-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
   <img alt="Word-level karaoke" src="https://img.shields.io/badge/karaoke-word%20level-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
   <img alt="Vercel" src="https://img.shields.io/badge/hosted%20on-Vercel-f5f5f7?style=for-the-badge&labelColor=1c1c1e">
 </p>
@@ -19,6 +19,8 @@
   <a href="#local-dev">Local dev</a>
 </p>
 
+<p align="center"><a href="https://yoshik.xyz/lyrics"><img src="docs/search.webp" width="880" alt="Searching for a song, opening it, and following the words line by line"></a></p>
+
 **Search a song, read the words.** No account needed. Follow along by pressing one button when the song starts, or by tapping the line you hear. Connect your Spotify account and `live.html` follows your playback with word-level karaoke, powered by Apple Music syllable timings where available, plus play, pause and skip controls.
 
 It's the standalone version of the synced-lyrics overlay on [yoshik.xyz](https://yoshik.xyz) (the [personal](https://github.com/yoshik08/personal) repo): same UI, same lyrics pipeline and same karaoke engine, but with per-user Spotify sign-in instead of one server-side account.
@@ -32,7 +34,9 @@ It's the standalone version of the synced-lyrics overlay on [yoshik.xyz](https:/
 
 ## Features
 
-- **Thirteen styles**: Poster, Wall, Record, Icons, Messages, Focus, Reels, Stars, Drift, Lens, Lens and icons, Code and Lines. Arrow keys, a sideways swipe or "Change style" switch between them. Songs without word timing fall back to Lines.
+<p align="center"><a href="https://yoshik.xyz/lyrics/live.html"><img src="docs/wall.webp" width="880" alt="The live page: the whole song on one wall, word by word, then the sheet with thirteen styles"></a></p>
+
+- **Thirteen styles**: Poster, Wall, Record, Icons, Messages, Focus, Reels, Stars, Drift, Lens, Lens and icons, Code and Lines. Arrow keys, a sideways swipe or "Change style" switch between them. A song without word timing uses the same wall, a line at a time.
 - **Search without signing in** (`index.html`, `find.js`): songs and covers come from the iTunes catalogue, words from Apple Music first (by exact track), then LRCLIB, lrcmux and NetEase.
 - **Try the live styles first.** A made-up song plays on `live.html` until you connect.
 - **Size, font and colour**, remembered in your browser. By default the colours come from the album cover.
@@ -56,8 +60,10 @@ It's the owner's measured value for their headphones (`HEADPHONES_MS` in `script
 
 ## How it works
 
-- **Landing** (`/`): "Connect your Spotify account" + one button. Shown only
-  when there is no valid session.
+- **Pages**: `/` is the search and the reader (`index.html`, `find.js`, `api/search.js`), open to everyone.
+  `live.html` follows Spotify; until you connect it plays a made-up song.
+- **The wall** (`wall.js`, `wall.css`): words or whole lines, one spring for the scroll, drag or tap to move. The same
+  two files run on yoshik.xyz and yoshik.xyz/play.
 - **OAuth**: `api/auth/login.js` starts Spotify PKCE
   (`code_verifier`/`code_challenge` S256 + `state` in a 10-min httpOnly
   cookie). `api/auth/callback.js` validates state, exchanges the code for
@@ -99,10 +105,8 @@ It's the owner's measured value for their headphones (`HEADPHONES_MS` in `script
   Fisheye Visual, Visual (keys 1-4) — and a settings bar for the lyric /
   highlight / secondary colours, remembered in localStorage. `demo.html` runs
   the engine on placeholder lyrics with a play/pause/scrub bar.
-- **Frontend**: lined view by default, karaoke when you pick it (stays in line view when a
-  track has no word timing). Same 2s poll interval and drift-correcting
-  playback clock as the personal site; a change of Spotify's `timestamp`
-  (play/pause/skip/scrub) resets the clock's sample window.
+- **Clock**: Spotify is asked every 2 s. A change of its `timestamp` (play, pause, skip, scrub) starts the
+  clock over.
 - **Sync offsets**: each source is corrected by how early or late it really runs,
   measured on 24 songs against syllable timings (NetEase words +40 ms, KuGou −80,
   Deezer +130; LRCLIB lines +40). The clock believes the freshest of the last twelve
@@ -177,3 +181,5 @@ Tests (no network needed): `node --test api/*.test.mjs`.
 - `api/lyrics.js` edge-caches per query+mode: hits for an hour
   (`s-maxage=3600, stale-while-revalidate=86400`), misses for 30 s
   (`s-maxage=30`), exactly as on the personal site.
+
+The songs, artists and covers in the pictures are invented.
