@@ -91,8 +91,8 @@ export default async function handler(req, res) {
   const title = String(req.query.title || "").slice(0, 200);
   const duration = parseFloat(req.query.duration) || 0; // seconds
   const mode = req.query.mode === "word" ? "word" : "line";
-  // the public search page: anyone can call it, so it never spends the owner's Apple Music token
-  const open = req.query.open === "1";
+  // the search page knows the exact Apple track, so nothing has to be matched by name
+  const appleId = /^\d{1,15}$/.test(String(req.query.apple || "")) ? String(req.query.apple) : "";
   const isrc = String(req.query.isrc || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
   if (!artist || !title)
     return res.status(400).json({ error: "artist and title required" });
@@ -362,7 +362,7 @@ export default async function handler(req, res) {
     const to = setTimeout(() => acObj.abort(), 8000);
     const signal = acObj.signal;
     try {
-      if (open || process.env.APPLE_MEDIA_USER_TOKEN === undefined) return null;
+      if (process.env.APPLE_MEDIA_USER_TOKEN === undefined) return null;
       const mut = process.env.APPLE_MEDIA_USER_TOKEN;
       const dev = await getAppleToken(() => signal);
       if (!mut || !dev) return null;
@@ -379,6 +379,15 @@ export default async function handler(req, res) {
       let bestCandidates = [];
       let usedSf = null;
       
+      if (appleId) {
+        for (const sf of ["us", "in"]) {
+          const r = await fetch(`https://amp-api.music.apple.com/v1/catalog/${sf}/songs/${appleId}`, { headers: reqHeaders, signal });
+          if (!r.ok) continue;
+          const song = ((await r.json()).data || [])[0];
+          if (song) { bestCandidates = [song]; usedSf = sf; break; }
+        }
+      }
+
       for (const sf of ["in", "us"]) {
         if (bestCandidates.length) break;
         let url = `https://amp-api.music.apple.com/v1/catalog/${sf}/songs?filter[isrc]=${isrc}`;
@@ -513,6 +522,8 @@ export default async function handler(req, res) {
     if (apple && isValid(apple)) {
       apple.wordSync = false;
       if (apple.lines) apple.lines.forEach(l => { delete l.words; delete l.ends; });
+      // Apple's lines carry no blank lines between verses; the written lyrics do
+      if (lrclib && (lrclib.text || lrclib.plain)) apple.text = lrclib.text || lrclib.plain;
       return apple;
     }
     if (lrclib && isValid(lrclib) && !lrclib.plain && !lrclib.rateLimited) return lrclib;

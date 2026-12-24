@@ -33,7 +33,7 @@ It's the standalone version of the synced-lyrics overlay on [yoshik.xyz](https:/
 ## Features
 
 - **Thirteen styles**: Poster, Wall, Record, Icons, Messages, Focus, Reels, Stars, Drift, Lens, Lens and icons, Code and Lines. Arrow keys, a sideways swipe or "Change style" switch between them. Songs without word timing fall back to Lines.
-- **Search without signing in** (`index.html`, `find.js`): songs and covers come from the iTunes catalogue, words from LRCLIB, lrcmux and NetEase. The public search never uses the Apple Music token.
+- **Search without signing in** (`index.html`, `find.js`): songs and covers come from the iTunes catalogue, words from Apple Music first (by exact track), then LRCLIB, lrcmux and NetEase.
 - **Try the live styles first.** A made-up song plays on `live.html` until you connect.
 - **Size, font and colour**, remembered in your browser. By default the colours come from the album cover.
 - **Playback controls** (Premium): play, pause, next, previous, and a click on the progress bar jumps there.
