@@ -1,9 +1,9 @@
 /* wall.css: goes with wall.js. Set --lyric, --highlight, --secondary, --yw-size and --yw-at (where the current line sits). */
-.yw { --yw-at: .46; position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--lyric, #fff); font-weight: 800; letter-spacing: -.03em; -webkit-mask: linear-gradient(transparent 5%, #000 22%, #000 60%, transparent 88%); mask: linear-gradient(transparent 5%, #000 22%, #000 60%, transparent 88%); }
-.yw-col { position: absolute; inset: 0 0 auto; padding-inline: max(20px, calc(50% - 760px)); will-change: transform; }
-.yw-l { font-size: var(--yw-size, clamp(34px, min(8.4vw, 13vh), 120px)); line-height: 1.02; padding: .14em 0; text-wrap: balance; overflow-wrap: break-word; }
+.yw { --yw-at: .46; position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--lyric, #fff); font-weight: 800; letter-spacing: -.02em; -webkit-mask: linear-gradient(transparent 5%, #000 22%, #000 60%, transparent 88%); mask: linear-gradient(transparent 5%, #000 22%, #000 60%, transparent 88%); }
+.yw-col { position: absolute; inset: 0 0 auto; padding-inline: max(20px, calc(50% - 560px)); will-change: transform; }
+.yw-l { font-size: var(--yw-size, clamp(34px, min(8.4vw, 13vh), 120px)); line-height: 1.16; padding: .24em 0; text-wrap: balance; overflow-wrap: break-word; }
 .yw-gap { margin-top: .4em; }
-.yw-l span, .yw-whole { color: color-mix(in srgb, var(--lyric, #fff) 20%, transparent); transition: color .22s ease-out; }
+.yw-l span, .yw-whole { color: color-mix(in srgb, var(--lyric, #fff) 46%, transparent); transition: color .22s ease-out; }
 .yw-l .on { color: var(--highlight, #ff3d8b); transition: none; } .yw-l .sung { color: var(--lyric, #fff); }
 .yw-l .was, .yw-whole.yw-past { color: color-mix(in srgb, var(--secondary, #d6906c) 52%, transparent); transition: color .6s ease-out; }
 .yw-whole.yw-now { color: var(--lyric, #fff); }
